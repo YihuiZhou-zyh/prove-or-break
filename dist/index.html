@@ -730,6 +730,7 @@ function home() {
   return '<div class="home"><div class="logo">⛏️</div><h1 class="title">破壁小矿工</h1><p>每座金库都藏着一个漏洞。<br>点一点，找到它，把金币搬回家！</p>' +
     '<button class="btn go" data-act="start">开始闯关</button>' +
     '<button class="btn" data-act="bot">🤖 我的机器人：让它替我闯</button>' +
+    '<a class="btn" href="arena/" style="text-decoration:none;display:inline-block">⚔️ 3D 战斗版：破壁 Breaker</a>' +
     '<div class="how"><span>👆 点一点</span>➜<span>💥 找到漏洞</span>➜<span>🪙 金币到手</span></div>' +
     (S.best ? '<div class="card" style="width:100%"><p>🏆 最高分 ' + S.best + '　🔥 最长连胜 ' + S.streak + '</p><p style="font-weight:500;font-size:15px">称号：' + rankOf(S.best) + '</p></div>' : '') +
     '<div class="dex">' + Object.keys(KID).map(k => '<div class="' + (S.broke[k] ? '' : 'locked') + '"><b>' + KID[k].face + '</b>' + (S.broke[k] ? '攻破 ' + S.broke[k] + ' 次' : '还没攻破') + '</div>').join('') + '</div>' +

@@ -55,7 +55,7 @@ function floorTexture() {
   for (let i = 0; i < 40; i++) { const x = Math.floor(Math.random() * 8) * 128 + 64, y = Math.floor(Math.random() * 8) * 128 + 64; g.beginPath(); g.arc(x, y, 30, 0, TAU); g.moveTo(x - 30, y); g.lineTo(x + 30, y); g.moveTo(x, y - 30); g.lineTo(x, y + 30); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const floor = new THREE.Mesh(new THREE.CircleGeometry(48, 64), new THREE.MeshStandardMaterial({ map: floorTexture(), color: 0x9a9a9a, roughness: 0.42, metalness: 0.35 }));
+const floor = new THREE.Mesh(new THREE.CircleGeometry(48, 64), new THREE.MeshStandardMaterial({ map: floorTexture(), color: 0x4a4a4a, roughness: 0.6, metalness: 0.3 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
 function glowMat(hex, k = 1, opacity = 1) {
@@ -93,13 +93,13 @@ for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(5
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.4, 60, 24, 1, true), glowMat(COL.blue2, 0.8, 0.16)); beam.position.set(0, 30, -33); scene.add(beam);
 
 // lights
-scene.add(new THREE.HemisphereLight(0x8a8a8a, 0x050404, 0.5));
+scene.add(new THREE.HemisphereLight(0x8a8a8a, 0x050404, 0.35));
 const key = new THREE.DirectionalLight(0xf2f2f2, 1.7);
 key.position.set(12, 28, 16); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
 Object.assign(key.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 5, far: 70 }); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.03;
 scene.add(key); scene.add(key.target);
-const rimV = new THREE.PointLight(0xe0e0e0, 380, 70, 2); rimV.position.set(-15, 7, -12); scene.add(rimV);
-const rimJ = new THREE.PointLight(0xbababa, 260, 60, 2); rimJ.position.set(16, 6, 10); scene.add(rimJ);
+const rimV = new THREE.PointLight(0xe0e0e0, 160, 70, 2); rimV.position.set(-15, 7, -12); scene.add(rimV);
+const rimJ = new THREE.PointLight(0xbababa, 110, 60, 2); rimJ.position.set(16, 6, 10); scene.add(rimJ);
 const coreLight = new THREE.PointLight(COL.blue2, 1100, 80, 2); coreLight.position.set(0, 9, -27); scene.add(coreLight);
 
 // ---------------------------------------------------------------- particles (one pooled Points system)
