@@ -57,4 +57,10 @@ console.log('no mutation :', sh(run({ ...on, mutate: false }, 10)));
 console.log('no exec     :', sh(run({ ...on, exec: false }, 10)));
 console.log('no weightCR : lazyV', lazyOff.toFixed(0));
 console.log('economy     :', eco.agents.map(a => a.name + ' bal ' + a.balance.toFixed(0) + ' budget ' + a.budget + ' wins ' + a.wins).join(' | '), '| volume', eco.volume.toFixed(0));
+// 8. capital flows INTO the subnet: every bridged-in USDC stays on Bittensor (escrow, payouts, credits, agent vaults)
+const tvl = P.econTvl(eco); const posted = eco.bounties.reduce((a, b) => a + b.amount, 0);
+assert(Math.abs(tvl.total - (posted + tvl.vaults)) < 1e-6, 'inflow = bounties + backer deposits');
+assert(Math.abs(posted - (tvl.locked + paidOut + eco.credits)) < 1e-6, 'bounty money is locked, paid out on the subnet, or kept as subnet credit');
+assert(tvl.vaults > 0 && Object.values(eco.inflow).every(v => v > 0));
+console.log('inflow      :', JSON.stringify(eco.inflow), '| agent vaults', tvl.vaults, '| credits', eco.credits.toFixed(0));
 console.log('ALL TESTS PASSED');

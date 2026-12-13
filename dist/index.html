@@ -432,11 +432,11 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
   function newEconomy(seed) {
     return {
       seed: seed || 11, tick: 0, nextId: 1, bounties: [], log: [], certs: [],
-      treasury: 0, validators: 0, volume: 0,
+      treasury: 0, validators: 0, volume: 0, credits: 0, inflow: { bsc: 0, base: 0, hood: 0 },
       agents: [
-        { id: 'deep', name: 'DeepFuzz', budget: 20000, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'bsc', tvl: 12000, wins: 0 },
-        { id: 'you', name: '你的 Agent', budget: 400, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'base', tvl: 3000, wins: 0 },
-        { id: 'quick', name: 'QuickScan', budget: 40, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'hood', tvl: 800, wins: 0 },
+        { id: 'deep', name: 'DeepFuzz', budget: 20000, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'bsc', tvl: 0, wins: 0 },
+        { id: 'you', name: '你的 Agent', budget: 400, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'base', tvl: 0, wins: 0 },
+        { id: 'quick', name: 'QuickScan', budget: 40, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'hood', tvl: 0, wins: 0 },
       ],
     };
   }
@@ -454,12 +454,16 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
       for (const c of valid) {
         const ag = eco.agents.find(a => a.id === c.agent); const toBackers = each * SPLIT.backers;
         ag.balance += each - toBackers; ag.earned += each - toBackers; ag.backerYield += toBackers; ag.wins++;
+        const fresh = Math.round(each * 0.5 / 50) * 50;            // a win attracts new backers, who bridge funds in
+        if (fresh > 0) { ag.tvl += fresh; eco.inflow[ag.home] += fresh; log(ag.home, '出资人从 ' + chainName(ag.home) + ' 桥入 ' + fresh + ' USDC，存进 ' + ag.name + ' 在子网上的金库', 'new'); }
       }
+      eco.credits += refund;
       eco.validators += pool * SPLIT.validators; eco.treasury += pool * SPLIT.treasury; eco.volume += pool;
       b.status = 'broken'; b.paid = pool; b.winners = valid.map(c => eco.agents.find(a => a.id === c.agent).name);
       eco.certs.push({ id: b.id, chain: b.chain, protocol: b.protocol, kind: 'break', text: '漏洞证明 · 严重度 ' + best.toFixed(2) });
       log('subnet', '#' + b.id + ' reveal 通过验证者重放，严重度 ' + best.toFixed(2) + '（' + b.task.title + '）', 'good');
-      log(b.chain, '托管合约释放 ' + pool.toFixed(0) + ' USDC → ' + b.winners.join('、') + (refund > 1 ? '，退回 ' + refund.toFixed(0) : '') + '；漏洞证明交付 ' + b.protocol, 'pay');
+      log('subnet', '子网托管放款 ' + pool.toFixed(0) + ' → ' + b.winners.join('、') + '，资金留在 Bittensor' + (refund > 1 ? '；剩余 ' + refund.toFixed(0) + ' 记为 ' + b.protocol + ' 的子网内余额' : ''), 'pay');
+      log(b.chain, '漏洞证明回传 ' + chainName(b.chain) + '，交付 ' + b.protocol);
     }
     // 2. agents work on relayed bounties
     for (const b of eco.bounties.filter(x => x.status === 'open')) {
@@ -481,22 +485,23 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
       else if (b.age >= 2) {
         const fee = b.amount * SPLIT.scanFee; const tot = eco.agents.reduce((a, x) => a + Math.log10(x.budget), 0);
         for (const ag of eco.agents) { const s = fee * 0.8 * Math.log10(ag.budget) / tot; ag.balance += s; ag.earned += s; }
-        eco.validators += fee * 0.1; eco.treasury += fee * 0.1; eco.volume += fee;
+        eco.validators += fee * 0.1; eco.treasury += fee * 0.1; eco.volume += fee; eco.credits += b.amount - fee;
         b.status = 'survived'; b.paid = fee;
         eco.certs.push({ id: b.id, chain: b.chain, protocol: b.protocol, kind: 'survive', text: '存活证明 · 经受 ' + b.replays + ' 次攻击重放' });
-        log(b.chain, '#' + b.id + ' 无人攻破：退回 ' + (b.amount - fee).toFixed(0) + ' USDC，扫描费 ' + fee.toFixed(0) + ' 按校准权重分给 Agent；存活证明上链 ' + b.protocol, 'pay');
+        log('subnet', '#' + b.id + ' 无人攻破：扫描费 ' + fee.toFixed(0) + ' 按校准权重分给 Agent，其余 ' + (b.amount - fee).toFixed(0) + ' 记为 ' + b.protocol + ' 的子网内余额', 'pay');
+        log(b.chain, '存活证明回传 ' + chainName(b.chain) + '，交付 ' + b.protocol);
       }
     }
     // 3. bridge relays escrowed bounties to the subnet
-    for (const b of eco.bounties.filter(x => x.status === 'escrowed')) { b.status = 'open'; log('bridge', '跨链消息把 #' + b.id + ' 从 ' + chainName(b.chain) + ' 送达子网任务池'); }
+    for (const b of eco.bounties.filter(x => x.status === 'escrowed')) { b.status = 'open'; log('bridge', '#' + b.id + ' 的 ' + b.amount + ' USDC 已从 ' + chainName(b.chain) + ' 桥入并换成子网 α，锁进子网托管；任务进入任务池'); }
     // 4. new bounties posted on external chains
     const n = rand() < 0.75 ? (rand() < 0.3 ? 2 : 1) : 0;
     for (let i = 0; i < n; i++) {
       const keys = Object.keys(T); const key = keys[Math.floor(rand() * keys.length)];
       const safe = rand() < 0.3; const task = safe ? makeTask('reentry', 2) : makeTask(key, Math.floor(rand() * T[key].variants));
       const b = { id: eco.nextId++, chain: CHAINS[Math.floor(rand() * 3)].id, protocol: PROTOCOLS[Math.floor(rand() * PROTOCOLS.length)], amount: 400 + Math.floor(rand() * 24) * 200, task, status: 'escrowed', age: 0, tried: {}, commits: [], replays: 0, paid: 0 };
-      eco.bounties.push(b);
-      log(b.chain, b.protocol + ' 托管 ' + b.amount + ' USDC 赏金，悬赏攻破合约 #' + b.id, 'new');
+      eco.bounties.push(b); eco.inflow[b.chain] += b.amount;
+      log(b.chain, b.protocol + ' 把 ' + b.amount + ' USDC 存入桥合约，发往 Bittensor，悬赏攻破合约 #' + b.id, 'new');
     }
     // 5. autonomy: agents reinvest profit into more compute
     for (const ag of eco.agents) {
@@ -506,7 +511,12 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
     return ev;
   }
 
-  const api = { rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, newEconomy, econTick };
+  function econTvl(eco) {
+    const locked = eco.bounties.filter(b => ['escrowed', 'open', 'committed'].includes(b.status)).reduce((a, b) => a + b.amount, 0);
+    return { locked, vaults: eco.agents.reduce((a, x) => a + x.tvl, 0), total: Object.values(eco.inflow).reduce((a, b) => a + b, 0) };
+  }
+
+  const api = { econTvl, rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, newEconomy, econTick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PoB = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>

@@ -501,11 +501,11 @@ tr.atk td:first-child { box-shadow: inset 3px 0 0 var(--seal); }
   function newEconomy(seed) {
     return {
       seed: seed || 11, tick: 0, nextId: 1, bounties: [], log: [], certs: [],
-      treasury: 0, validators: 0, volume: 0,
+      treasury: 0, validators: 0, volume: 0, credits: 0, inflow: { bsc: 0, base: 0, hood: 0 },
       agents: [
-        { id: 'deep', name: 'DeepFuzz', budget: 20000, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'bsc', tvl: 12000, wins: 0 },
-        { id: 'you', name: '你的 Agent', budget: 400, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'base', tvl: 3000, wins: 0 },
-        { id: 'quick', name: 'QuickScan', budget: 40, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'hood', tvl: 800, wins: 0 },
+        { id: 'deep', name: 'DeepFuzz', budget: 20000, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'bsc', tvl: 0, wins: 0 },
+        { id: 'you', name: '你的 Agent', budget: 400, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'base', tvl: 0, wins: 0 },
+        { id: 'quick', name: 'QuickScan', budget: 40, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'hood', tvl: 0, wins: 0 },
       ],
     };
   }
@@ -523,12 +523,16 @@ tr.atk td:first-child { box-shadow: inset 3px 0 0 var(--seal); }
       for (const c of valid) {
         const ag = eco.agents.find(a => a.id === c.agent); const toBackers = each * SPLIT.backers;
         ag.balance += each - toBackers; ag.earned += each - toBackers; ag.backerYield += toBackers; ag.wins++;
+        const fresh = Math.round(each * 0.5 / 50) * 50;            // a win attracts new backers, who bridge funds in
+        if (fresh > 0) { ag.tvl += fresh; eco.inflow[ag.home] += fresh; log(ag.home, '出资人从 ' + chainName(ag.home) + ' 桥入 ' + fresh + ' USDC，存进 ' + ag.name + ' 在子网上的金库', 'new'); }
       }
+      eco.credits += refund;
       eco.validators += pool * SPLIT.validators; eco.treasury += pool * SPLIT.treasury; eco.volume += pool;
       b.status = 'broken'; b.paid = pool; b.winners = valid.map(c => eco.agents.find(a => a.id === c.agent).name);
       eco.certs.push({ id: b.id, chain: b.chain, protocol: b.protocol, kind: 'break', text: '漏洞证明 · 严重度 ' + best.toFixed(2) });
       log('subnet', '#' + b.id + ' reveal 通过验证者重放，严重度 ' + best.toFixed(2) + '（' + b.task.title + '）', 'good');
-      log(b.chain, '托管合约释放 ' + pool.toFixed(0) + ' USDC → ' + b.winners.join('、') + (refund > 1 ? '，退回 ' + refund.toFixed(0) : '') + '；漏洞证明交付 ' + b.protocol, 'pay');
+      log('subnet', '子网托管放款 ' + pool.toFixed(0) + ' → ' + b.winners.join('、') + '，资金留在 Bittensor' + (refund > 1 ? '；剩余 ' + refund.toFixed(0) + ' 记为 ' + b.protocol + ' 的子网内余额' : ''), 'pay');
+      log(b.chain, '漏洞证明回传 ' + chainName(b.chain) + '，交付 ' + b.protocol);
     }
     // 2. agents work on relayed bounties
     for (const b of eco.bounties.filter(x => x.status === 'open')) {
@@ -550,22 +554,23 @@ tr.atk td:first-child { box-shadow: inset 3px 0 0 var(--seal); }
       else if (b.age >= 2) {
         const fee = b.amount * SPLIT.scanFee; const tot = eco.agents.reduce((a, x) => a + Math.log10(x.budget), 0);
         for (const ag of eco.agents) { const s = fee * 0.8 * Math.log10(ag.budget) / tot; ag.balance += s; ag.earned += s; }
-        eco.validators += fee * 0.1; eco.treasury += fee * 0.1; eco.volume += fee;
+        eco.validators += fee * 0.1; eco.treasury += fee * 0.1; eco.volume += fee; eco.credits += b.amount - fee;
         b.status = 'survived'; b.paid = fee;
         eco.certs.push({ id: b.id, chain: b.chain, protocol: b.protocol, kind: 'survive', text: '存活证明 · 经受 ' + b.replays + ' 次攻击重放' });
-        log(b.chain, '#' + b.id + ' 无人攻破：退回 ' + (b.amount - fee).toFixed(0) + ' USDC，扫描费 ' + fee.toFixed(0) + ' 按校准权重分给 Agent；存活证明上链 ' + b.protocol, 'pay');
+        log('subnet', '#' + b.id + ' 无人攻破：扫描费 ' + fee.toFixed(0) + ' 按校准权重分给 Agent，其余 ' + (b.amount - fee).toFixed(0) + ' 记为 ' + b.protocol + ' 的子网内余额', 'pay');
+        log(b.chain, '存活证明回传 ' + chainName(b.chain) + '，交付 ' + b.protocol);
       }
     }
     // 3. bridge relays escrowed bounties to the subnet
-    for (const b of eco.bounties.filter(x => x.status === 'escrowed')) { b.status = 'open'; log('bridge', '跨链消息把 #' + b.id + ' 从 ' + chainName(b.chain) + ' 送达子网任务池'); }
+    for (const b of eco.bounties.filter(x => x.status === 'escrowed')) { b.status = 'open'; log('bridge', '#' + b.id + ' 的 ' + b.amount + ' USDC 已从 ' + chainName(b.chain) + ' 桥入并换成子网 α，锁进子网托管；任务进入任务池'); }
     // 4. new bounties posted on external chains
     const n = rand() < 0.75 ? (rand() < 0.3 ? 2 : 1) : 0;
     for (let i = 0; i < n; i++) {
       const keys = Object.keys(T); const key = keys[Math.floor(rand() * keys.length)];
       const safe = rand() < 0.3; const task = safe ? makeTask('reentry', 2) : makeTask(key, Math.floor(rand() * T[key].variants));
       const b = { id: eco.nextId++, chain: CHAINS[Math.floor(rand() * 3)].id, protocol: PROTOCOLS[Math.floor(rand() * PROTOCOLS.length)], amount: 400 + Math.floor(rand() * 24) * 200, task, status: 'escrowed', age: 0, tried: {}, commits: [], replays: 0, paid: 0 };
-      eco.bounties.push(b);
-      log(b.chain, b.protocol + ' 托管 ' + b.amount + ' USDC 赏金，悬赏攻破合约 #' + b.id, 'new');
+      eco.bounties.push(b); eco.inflow[b.chain] += b.amount;
+      log(b.chain, b.protocol + ' 把 ' + b.amount + ' USDC 存入桥合约，发往 Bittensor，悬赏攻破合约 #' + b.id, 'new');
     }
     // 5. autonomy: agents reinvest profit into more compute
     for (const ag of eco.agents) {
@@ -575,7 +580,12 @@ tr.atk td:first-child { box-shadow: inset 3px 0 0 var(--seal); }
     return ev;
   }
 
-  const api = { rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, newEconomy, econTick };
+  function econTvl(eco) {
+    const locked = eco.bounties.filter(b => ['escrowed', 'open', 'committed'].includes(b.status)).reduce((a, b) => a + b.amount, 0);
+    return { locked, vaults: eco.agents.reduce((a, x) => a + x.tvl, 0), total: Object.values(eco.inflow).reduce((a, b) => a + b, 0) };
+  }
+
+  const api = { econTvl, rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, newEconomy, econTick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PoB = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -604,11 +614,11 @@ function renderOverview() {
       '<p class="mute">另一边，Bittensor 的用户和资金增长受限：新人看不懂挖矿，而链上的钱和人主要在 BNB Chain、Base 这些热门链上。</p>' +
       '<p class="mute">找漏洞难，验证漏洞便宜而且客观。这种不对称正适合 Bittensor 的开放竞争：方法不限，更好的模型和搜索策略直接体现为更高的检出率。</p></section>' +
     '<section class="sec"><div class="hd"><h2>谁买单</h2></div><div class="pairs">' +
-      [['上线前的协议方', '赏金：托管 USDC，被攻破按严重度放款，未被攻破退回 95%'], ['已上线协议', '订阅：持续监控，持续积累存活证明'], ['钱包、聚合器、上币审核方', '查询存活证明，作为风控参考']].map(r => '<div class="pair"><span><b>' + r[0] + '</b></span><span class="a">' + r[1] + '</span></div>').join('') +
+      [['上线前的协议方', '赏金：把 USDC 桥入子网托管，被攻破按严重度放款，未被攻破时 95% 记为子网内余额'], ['已上线协议', '订阅：持续监控，持续积累存活证明'], ['钱包、聚合器、上币审核方', '查询存活证明，作为风控参考']].map(r => '<div class="pair"><span><b>' + r[0] + '</b></span><span class="a">' + r[1] + '</span></div>').join('') +
     '</div></section></div>' +
     '<section class="sec"><div class="hd"><h2>怎么把 BNB Chain / Base / Robinhood Chain 上的人和钱引过来</h2></div>' +
-      flowHtml([['协议方不需要 TAO', '<span class="dot c-bsc"></span><span class="dot c-base"></span><span class="dot c-hood"></span>在原链用 USDC 向托管合约下单'], ['跨链消息', '任务送进子网任务池，与校准题同格式'], ['Agent 矿工', '自己接单、买算力、搜索、commit、reveal', 1], ['验证者共识签名', '结果回传原链，在原链放款'], ['证明回到原链', '漏洞证明和存活证明作为链上记录，供该链钱包和前端读取']]) +
-      '<p class="small mute">普通用户可以在原链把 USDC 存进某个 Agent 的金库，分它 20% 的净收益。新手开发者在浏览器里闯关学会挖矿，不需要钱包。以上是设计，本演示中的跨链桥、托管合约和结算都是模拟的。</p></section>' +
+      flowHtml([['钱从别的链来', '<span class="dot c-bsc"></span><span class="dot c-base"></span><span class="dot c-hood"></span>协议方和出资人把 USDC 存入桥合约'], ['桥入 Bittensor', '换成子网 α，锁进子网上的托管和 Agent 金库'], ['Agent 矿工', '自己接单、买算力、搜索、commit、reveal', 1], ['在子网上结算', '赏金、分润、扫描费都在 Bittensor 上发放，退款记为子网内余额'], ['只有证明回去', '漏洞证明和存活证明回传原链，资金留在 Bittensor']]) +
+      '<p class="small mute">资金是单向流入的：普通用户把 USDC 从原链桥进来，存进某个 Agent 在子网上的金库，分它 20% 的净收益；Agent 的收入和再投资也都留在子网里。新手开发者在浏览器里闯关学会挖矿，不需要钱包。以上是设计，本演示中的跨链桥、托管合约和结算都是模拟的。</p></section>' +
     '<section class="sec"><div class="hd"><h2>零资金部署</h2><span class="small mute">花钱只发生在主网上线那一步</span></div>' +
       tbl(['阶段', '需要的资金', '做法'], [
         ['演示页', '0', '纯静态单文件，没有后端和数据库，可放在免费静态托管上，或直接离线打开'],
@@ -618,7 +628,7 @@ function renderOverview() {
         ['主网上线', '需要 TAO', '主网注册子网要锁定 TAO，金额随网络浮动；靠赏金收入、孵化或比赛奖金解决，不是 MVP 的前提'],
       ]) + '</section>' +
     '<section class="sec"><div class="hd"><h2>这个站里有什么</h2></div><div class="pairs">' +
-      [['<a href="../">游戏（站点首页）</a>', '给新人的闯关：手动当矿工攻破合约、当验证者、放出自动 Agent'], ['<a href="#subnet">子网机制模拟</a>', '6 个矿工、3 个验证者，四层防线可逐个拆掉，看攻击者能赚多少'], ['<a href="#agents">Agent 自动经济</a>', '三条链上的赏金如何托管、被 Agent 接单、结算并回传证明（模拟）'], ['<a href="#design">机制一图看懂</a>', '机制闭环、防作弊对照表、量化指标']].map(r => '<div class="pair"><span><b>' + r[0] + '</b></span><span class="a">' + r[1] + '</span></div>').join('') +
+      [['<a href="../">游戏（站点首页）</a>', '给新人的闯关：手动当矿工攻破合约、当验证者、放出自动 Agent'], ['<a href="#subnet">子网机制模拟</a>', '6 个矿工、3 个验证者，四层防线可逐个拆掉，看攻击者能赚多少'], ['<a href="#agents">Agent 自动经济</a>', '三条链上的资金如何桥入子网、被 Agent 赚走并留在 Bittensor、只把证明回传（模拟）'], ['<a href="#design">机制一图看懂</a>', '机制闭环、防作弊对照表、量化指标']].map(r => '<div class="pair"><span><b>' + r[0] + '</b></span><span class="a">' + r[1] + '</span></div>').join('') +
     '</div><p class="small mute">源代码与测试：<a href="' + GH + '">' + GH + '</a></p>' +
     '<div class="honest"><b>演示的边界</b><br>合约是用 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、托管合约和结算是模拟的；哈希用 FNV 代替 keccak256；Yuma 共识是简化版（质押加权中位数裁剪，没有 bonds）；尚未在 Bittensor 测试网上注册子网。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。本项目没有真实接入任何链、用户或资金。</div></section>';
 }
@@ -680,10 +690,10 @@ function renderAgents() {
   const eco = E.eco;
   $('#app').innerHTML =
     '<section class="sec" style="gap:18px"><div class="row between"><h2>Agent 自动经济</h2><div class="row"><button class="primary" data-act="auto">' + (E.timer ? '暂停' : '自动运行') + '</button><button data-act="tick">前进一步</button><button class="ghost" data-act="ereset">重置</button></div></div>' +
-    '<p class="lede small">用户和资金在 BNB Chain、Base、Robinhood Chain 上。协议方用 USDC 在自己的链上托管赏金，不需要持有 TAO。Agent 全程无人值守：接任务、买算力、搜索、commit、reveal、收款、把利润再投成算力。<b style="color:var(--brass)">跨链消息和结算在本演示中是模拟的。</b></p>' +
-    flowHtml([['协议方', '<span class="dot c-bsc"></span>BNB Chain<br><span class="dot c-base"></span>Base<br><span class="dot c-hood"></span>Robinhood Chain'], ['赏金托管合约', '锁定 USDC，登记合约和不变量'], ['跨链消息', '任务进入子网任务池，与校准题同格式'], ['Agent 矿工', '自主决定接不接、花多少算力', 1], ['验证者重放', '共识结果签名回传'], ['原链结算', '放款给 Agent，证明上链']]) +
-    '<div class="figs"><div class="fig"><div class="v">' + eco.tick + '</div><div class="l">时间步</div></div><div class="fig"><div class="v good">' + f0(eco.volume) + '</div><div class="l">已结算 USDC</div></div><div class="fig"><div class="v">' + f0(eco.validators) + '</div><div class="l">验证者收入</div></div><div class="fig"><div class="v">' + f0(eco.treasury) + '</div><div class="l">子网金库（回购 α）</div></div><div class="fig"><div class="v">' + eco.certs.length + '</div><div class="l">已上链证明</div></div></div></section>' +
-    '<div class="grid g3">' + eco.agents.map(a => '<div class="agent"><div class="row between"><b>' + a.name + '</b><span class="pill bad">攻破 ' + a.wins + ' 次</span></div><div class="bal">' + f0(a.balance) + '<small>USDC 钱包余额</small></div><dl><dt>搜索预算</dt><dd>' + f0(a.budget) + ' 次/任务</dd><dt>累计收入</dt><dd>' + f0(a.earned) + '</dd><dt>算力支出</dt><dd>' + f0(a.spent) + '</dd><dt><span class="dot c-' + a.home + '"></span>' + CN[a.home] + ' 出资人分润</dt><dd>' + f0(a.backerYield) + '</dd></dl></div>').join('') + '</div>' +
+    '<p class="lede small">用户和资金在 BNB Chain、Base、Robinhood Chain 上，这个子网的作用是把它们拉进 Bittensor。协议方和出资人把 USDC 桥入，换成子网 α；托管、放款、分润、再投资都发生在子网上，只有证明回传原链。Agent 全程无人值守：接任务、买算力、搜索、commit、reveal、收款、把利润再投成算力。<b style="color:var(--brass)">跨链消息和结算在本演示中是模拟的。</b></p>' +
+    flowHtml([['协议方', '<span class="dot c-bsc"></span>BNB Chain<br><span class="dot c-base"></span>Base<br><span class="dot c-hood"></span>Robinhood Chain'], ['桥入 Bittensor', 'USDC 换成子网 α，锁进子网托管，登记合约和不变量'], ['子网任务池', '任务与校准题同格式'], ['Agent 矿工', '自主决定接不接、花多少算力', 1], ['验证者重放', '在子网上放款，资金留在 Bittensor'], ['证明回传', '只有漏洞证明或存活证明回到原链']]) +
+    '<div class="figs"><div class="fig"><div class="v">' + eco.tick + '</div><div class="l">时间步</div></div><div class="fig"><div class="v good">' + f0(P.econTvl(eco).total) + '</div><div class="l">累计流入 Bittensor 的 USDC</div></div>' + Object.keys(eco.inflow).map(c => '<div class="fig"><div class="v">' + f0(eco.inflow[c]) + '</div><div class="l"><span class="dot c-' + c + '"></span>来自 ' + CN[c] + '</div></div>').join('') + '<div class="fig"><div class="v">' + f0(eco.volume) + '</div><div class="l">已在子网结算</div></div><div class="fig"><div class="v">' + f0(eco.validators) + '</div><div class="l">验证者收入</div></div><div class="fig"><div class="v">' + f0(eco.treasury) + '</div><div class="l">子网金库（回购 α）</div></div><div class="fig"><div class="v">' + eco.certs.length + '</div><div class="l">已上链证明</div></div></div></section>' +
+    '<div class="grid g3">' + eco.agents.map(a => '<div class="agent"><div class="row between"><b>' + a.name + '</b><span class="pill bad">攻破 ' + a.wins + ' 次</span></div><div class="bal">' + f0(a.balance) + '<small>子网钱包余额（按 USDC 计）</small></div><dl><dt>搜索预算</dt><dd>' + f0(a.budget) + ' 次/任务</dd><dt>累计收入</dt><dd>' + f0(a.earned) + '</dd><dt>算力支出</dt><dd>' + f0(a.spent) + '</dd><dt><span class="dot c-' + a.home + '"></span>' + CN[a.home] + ' 出资人桥入的金库</dt><dd>' + f0(a.tvl) + '</dd><dt>已分给出资人</dt><dd>' + f0(a.backerYield) + '</dd></dl></div>').join('') + '</div>' +
     '<div class="grid g2"><section class="sec"><div class="hd"><h3>赏金</h3></div><div class="scroll"><table><tr><th>#</th><th>来源链</th><th>协议</th><th class="num">USDC</th><th>状态</th></tr>' + eco.bounties.slice(-9).reverse().map(b => '<tr><td class="mono">' + b.id + '</td><td class="small" style="white-space:nowrap"><span class="dot c-' + b.chain + '"></span>' + CN[b.chain] + '</td><td>' + b.protocol + '</td><td class="num mono">' + f0(b.amount) + '</td><td><span class="pill ' + ST[b.status][1] + '">' + ST[b.status][0] + '</span>' + (b.winners ? ' <span class="small mute">' + b.winners.join('、') + '</span>' : '') + '</td></tr>').join('') + '</table></div>' +
     '<h3>回传到原链的证明</h3><div class="log" style="max-height:170px">' + (eco.certs.slice(-8).reverse().map(c => '<div><span class="dot c-' + c.chain + '"></span>#' + c.id + ' ' + c.protocol + ' · <span class="' + (c.kind === 'break' ? 'good' : 'pay') + '">' + c.text + '</span></div>').join('') || '<span class="mute">暂无</span>') + '</div></section>' +
     '<section class="sec"><div class="hd"><h3>事件流</h3></div><div class="log">' + eco.log.slice(-40).reverse().map(l => '<div class="' + l.kind + '"><span class="mono small" style="color:var(--faint)">t' + l.tick + '</span> <span class="dot c-' + l.chain + '"></span><span class="small mute">' + CN[l.chain] + '</span> ' + esc(l.text) + '</div>').join('') + '</div></section></div>';
@@ -692,11 +702,11 @@ function renderAgents() {
 /* ================= Tab 4: design ================= */
 function renderDesign() {
   $('#app').innerHTML =
-    '<section class="sec" style="gap:20px"><h2>机制闭环</h2>' + flowHtml([['任务来源', '校准题：验证者按随机信标往安全合约里注入已知漏洞<br>赏金题：协议方跨链托管 USDC'], ['贡献者（Miner Agent）', '输入：合约 + 不变量<br>输出：可重放的调用序列，先 commit 后 reveal', 1], ['验证者', '在沙盒 EVM 里确定性重放<br>得分 = 严重度 × 效率，同漏洞均分'], ['奖励', '排放按 Yuma 共识分给矿工和验证者<br>赏金在原链直接放款'], ['客户拿到', '漏洞证明（能复现的攻击）<br>或存活证明（扛住了多少次攻击）']]) + '</section>' +
+    '<section class="sec" style="gap:20px"><h2>机制闭环</h2>' + flowHtml([['任务来源', '校准题：验证者按随机信标往安全合约里注入已知漏洞<br>赏金题：协议方把 USDC 桥入子网托管'], ['贡献者（Miner Agent）', '输入：合约 + 不变量<br>输出：可重放的调用序列，先 commit 后 reveal', 1], ['验证者', '在沙盒 EVM 里确定性重放<br>得分 = 严重度 × 效率，同漏洞均分'], ['奖励', '排放按 Yuma 共识分给矿工和验证者<br>赏金在原链直接放款'], ['客户拿到', '漏洞证明（能复现的攻击）<br>或存活证明（扛住了多少次攻击）']]) + '</section>' +
     '<div class="grid g2"><section class="sec"><div class="hd"><h2>防作弊</h2></div><div class="pairs">' +
     [['编造漏洞报告刷分', '不收报告，只收调用序列。重放不出状态变化就是 0 分'], ['抄别人的答案', '答案先 commit 后 reveal，哈希绑定矿工热键；晚一轮的重复提交作废，同漏洞奖励均分'], ['背题库', '校准题每轮由公开随机信标变异生成，验证者和矿工同时得知'], ['开多个号（女巫）', '同一漏洞的奖励均分，多开号总收益不变'], ['验证者不重放、抄权重', '重放是确定性的，诚实验证者打分一致；权重 commit-reveal 后抄不到，偏离共识的权重被裁剪，vtrust 和分红下降'], ['只做赏金题、不做校准题', '两类题同格式混在一个任务流里，矿工无法区分'], ['发现真漏洞后自己去攻击', '面向未上线合约和主动报名的协议；reveal 只对验证者和客户解密，赏金高于攻击的期望收益才有意义，这是残余风险', 1]].map(r => '<div class="pair' + (r[2] ? ' risk' : '') + '"><span class="q">' + r[0] + '</span><span class="a">' + r[1] + '</span></div>').join('') + '</div></section>' +
     '<section class="sec"><div class="hd"><h2>为什么把人和钱引过来</h2></div><div class="pairs">' +
-    [['新手开发者', '浏览器', '闯关学会挖矿，通关后拿模板直接注册矿工'], ['协议方', 'BNB Chain / Base / Robinhood Chain', '用 USDC 托管赏金，买“被全网 Agent 攻击过”的证明'], ['普通用户', '同上', '给看好的 Agent 出资，分它 20% 的净收益'], ['Agent', 'Bittensor 子网', '自己接单、买算力、结算、再投资']].map(r => '<div class="pair"><span><b>' + r[0] + '</b><br><span class="small mute">' + r[1] + '</span></span><span class="a">' + r[2] + '</span></div>').join('') + '</div>' +
+    [['新手开发者', '浏览器', '闯关学会挖矿，通关后拿模板直接注册矿工'], ['协议方', 'BNB Chain / Base / Robinhood Chain', '把 USDC 桥入 Bittensor 作赏金，买“被全网 Agent 攻击过”的证明'], ['普通用户', '同上', '把 USDC 桥入，存进看好的 Agent 的子网金库，分它 20% 的净收益'], ['Agent', 'Bittensor 子网', '自己接单、买算力、结算、再投资']].map(r => '<div class="pair"><span><b>' + r[0] + '</b><br><span class="small mute">' + r[1] + '</span></span><span class="a">' + r[2] + '</span></div>').join('') + '</div>' +
     '<h3>量化指标</h3><p class="small">校准题检出率（按漏洞类别）· 每个赏金合约经受的攻击重放次数 · 攻击者排放占比（本模拟中全开防线约 1%）· 从发布到首个有效 commit 的时间</p>' +
     '<div class="honest"><b>演示的边界</b><br>合约是用 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、托管合约和结算是模拟；哈希用 FNV 代替 keccak256。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。</div></section></div>';
 }
