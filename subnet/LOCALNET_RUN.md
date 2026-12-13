@@ -1,224 +1,164 @@
-# Localnet 实跑记录（2026-12-13）
+# 本地链实跑记录（Pet Arena / 智宠擂台）
 
-以下所有输出均摘自本次真实运行的日志（`subnet/logs/`，已 gitignore），只做了截断，未编辑内容。助记词写在 `~/.bittensor/wallets-local/create.log`（权限 600），没有出现在本文件或日志里。
+2026-12-13，在本机的本地 subtensor 链（docker 容器 `pob_localnet`，镜像 `ghcr.io/opentensor/subtensor-localnet:devnet-ready`，runtime spec 424）上运行。下面的输出都摘自真实日志：`subnet/logs/`（已 gitignore）。局域网地址统一写成 `<本机局域网 IP>`，钱包路径写成 `$WP`（= `~/.bittensor/wallets-local`）。模拟器版本 **petsim-1.1.0**。
 
-## 环境
+## 1. 环境与命令
 
-| 项 | 值 |
+链、钱包、子网（netuid 2）和注册沿用之前的部署。这次先停掉旧的神经元进程（自己的 pid 文件），再执行：
+
+```bash
+export PATH=$HOME/.local/pobdocker/bin:$PATH
+SECOND_VALIDATOR=1 bash subnet/scripts/run_localnet.sh > subnet/logs/run_localnet.out 2>&1
+```
+
+脚本复用已有的链、钱包、子网和注册，然后做了这些事：为第二个验证者新建热键 `pob-val/v2` 并注册，给它质押，然后后台启动 3 个矿工和 2 个验证者：
+
+```
+miner-m1 pid 63732   neurons/miner.py ... --wallet.hotkey m1 --axon.port 8091 --axon.external_ip <本机局域网 IP> --train.generations 20 --blacklist.force_validator_permit
+miner-m2 pid 63736   ... --wallet.hotkey m2 --axon.port 8092 ... --train.generations 5
+miner-m3 pid 63741   ... --wallet.hotkey m3 --axon.port 8093 ... --train.generations 1
+validator pid 63884     neurons/validator.py --netuid 2 --wallet.name pob-val --wallet.hotkey default --neuron.round_blocks 150
+validator-v2 pid 63886  neurons/validator.py --netuid 2 --wallet.name pob-val --wallet.hotkey v2 --neuron.round_blocks 150
+```
+
+之后两个验证者都改成 `--neuron.round_blocks 60` 重启过（原因见第 6 节）。现在运行的进程见 `subnet/logs/*.pid`；`subnet/scripts/run_localnet.sh stop` 会全部停掉，并停止链容器。
+
+另外，owner 把子网链上身份的名字改成了 `pet-arena`：
+
+```
+btcli subnets set-identity --netuid 2 --subnet-name pet-arena --description "Pet Arena: ..." --wallet.name pob-owner ...
+✅ Your extrinsic has been included as 6646-2
+✅ Successfully set subnet identity
+    subnet_name │ pet-arena
+```
+
+## 2. 注册的神经元（结束时，block 7074）
+
+| uid | 角色 | hotkey | 训练预算 | stake (α) | axon |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 子网 owner | 5Gead…QCm | – | 1684.7 | – |
+| 1 | 矿工 m2 | 5CCoe…mT1z | **每轮 5 代** | 753.7 | `<本机局域网 IP>:8092` |
+| 2 | 矿工 m3 | 5CVPp…aRLjt | **每轮 1 代** | 222.9 | `<本机局域网 IP>:8093` |
+| 3 | 验证者 pob-val/default | 5CUhu…ang93 | – | 2937.0 | – |
+| 4 | 矿工 m1 | 5Dkr2…yygLWq7f | **每轮 20 代** | 1307.0 | `<本机局域网 IP>:8091` |
+| 5 | 验证者 pob-val/v2（本次新注册） | 5GTRy…nRphjcXk | – | 102.0 | – |
+
+子网参数：`tempo 10, weights_rate_limit 100, weights_version 0, commit_reveal_weights_enabled false, min_allowed_weights 1, max_validators 64`。
+
+## 3. 矿工日志（摘录）
+
+```
+19:22:46 pet.miner | commit r6900: genome ac8195e2 skills ['dash', 'brace', 'feint'] -> commitment 71d274a6de40f381… (to 5CUhuVmR)
+19:23:21 pet.miner | train: 20 generations in 35.2s -> gen 120, fitness 49.9, ladder target 3 (bracer), sigma 0.600, genome c94172a1
+19:25:26 pet.miner | reveal r6900: genome ac8195e2 to 5CUhuVmR
+19:25:26 pet.miner | reveal r6900: genome ac8195e2 to 5GTRyNHh
+            (m1；m2 同期: "train: 5 generations in 10.0s -> gen 30"，m3: "train: 1 generations in 3.0s -> gen 6")
+18:59:51 pet.transport | blacklisted 5GTRyNHhb4Wmkdvr9GD8b2jh4HRVaiz3tGaCvT23nRphjcXk: no validator permit
+            (第一轮时 v2 的质押还没生效，矿工按 --blacklist.force_validator_permit 拒绝了它)
+```
+
+矿工在每轮 commit 之后训练下一周期，所以一轮交上去的是上一个训练周期的结果。最好的大脑每个周期后写入 `subnet/logs/genome-m*.json`。
+
+## 4. 验证者日志（一整轮，r6960）
+
+```
+19:28:01 pet.validator | round r6960: block hash 0x54f979a3e9ac8b50… -> seed 1848013738
+19:28:01 pet.validator |   6 neurons, 3 with a served axon (queried), my uid 3, permit True
+19:28:01 pet.validator |   commit uid 1: 2fd71604f52c25ec… (block 6961)
+19:28:01 pet.validator |   commit uid 2: 989b97d8c2616bc5… (block 6961)
+19:28:01 pet.validator |   commit uid 4: 3df8084d1cd4ffe3… (block 6961)
+19:28:01 pet.validator |   waiting for commit deadline block 6990 (now 6961)
+19:30:41 pet.validator |   arena: 3 distinct genomes, 66 matches (K=3, normal+mirrored, calibration share 20%) in 2.0s
+19:30:41 pet.validator |   pairing 7580afde vs c41eff12: 0-6
+19:30:41 pet.validator |   pairing 7580afde vs c94172a1: 6-0
+19:30:41 pet.validator |   pairing c41eff12 vs c94172a1: 6-0
+19:30:41 pet.validator |   uid 1 genome c41eff12: arena 12/12, bots 7/16 -> win rate 0.888, score 0.888
+19:30:41 pet.validator |   uid 2 genome 7580afde: arena 6/12, bots 1/16 -> win rate 0.413, score 0.413
+19:30:41 pet.validator |   uid 4 genome c94172a1: arena 0/12, bots 1/16 -> win rate 0.013, score 0.013
+19:30:41 pet.validator |   round digest ab689aa4881a8d0f533c31fb5974479af63ee09b8b99e8fe48f8fb3cf9aaddf0 (sim petsim-1.1.0)
+19:30:41 pet.validator |   round scores {1: 0.8875, 2: 0.4125, 4: 0.0125}
+19:30:41 pet.validator |   moving avg   {1: 0.5583, 2: 0.3134, 4: 0.2239}
+19:30:41 pet.validator |   weights: rate limit 100 blocks, 39 to go
+```
+
+下一轮的权重提交：
+
+```
+19:37:09 pet.validator |   set_weights (plaintext path, version_key 110): {1: 0.5608, 2: 0.3069, 4: 0.308}
+19:37:09 pet.chain | SetWeights intent unsupported by this runtime (storage function SubtensorModule.SubnetEpochConsensus not found); using legacy set_weights extrinsic
+19:38:16 pet.validator |   set_weights OK #2 at block 7051: {'success': True, 'block_hash': '0x4f8be40c…', 'extrinsic_id': '7053-0003'}
+```
+
+### 每轮胜率（验证者 uid 3）
+
+| 轮次 | uid 4 = m1（20 代/轮） | uid 1 = m2（5 代/轮） | uid 2 = m3（1 代/轮） | 本轮 digest |
+| --- | --- | --- | --- | --- |
+| r6600 | **0.825** | 0.400 | 0.013 | 4bd0ed73… |
+| r6780 | 0.358 | **0.796** | 0.133 | 84ae416e… |
+| r6840 | 0.354 | **0.650** | 0.333 | c42bd0b0… |
+| r6900 | 0.342 | 0.408 | **0.600** | 11f1fe4f… |
+| r6960 | 0.013 | **0.888** | 0.413 | ab689aa4… |
+| r7020 | 0.504 | **0.567** | 0.292 | ae67260b… |
+
+（r6720 这一轮验证者重启后加入得太晚，按设计跳过了。）
+
+## 5. 链上结果
+
+### set_weights 次数
+
+| 验证者 | 成功上链的 set_weights（区块） |
 | --- | --- |
-| 链 | docker 容器 `pob_localnet`，镜像 `ghcr.io/opentensor/subtensor-localnet:devnet-ready`（image id 592aa28d528e，镜像构建于约 5 个月前），fast blocks（0.25 s/块），runtime spec_version **424** |
-| 端点 | `ws://127.0.0.1:9944` |
-| SDK / CLI | bittensor 11.3.11（神经元）/ bittensor-cli 9.23.2（`btcli`，运维命令） |
-| 钱包路径 | `~/.bittensor/wallets-local/`（与 `~/.bittensor/wallets` 完全分开） |
-| 子网 | **netuid 2**，名称 `prove-or-break`，owner coldkey `5DAhFBtBvyAVueS6ej7S2dSZ63Bn3fSqXDWJuLJbR5beqpJE` |
+| uid 3 | 6676、6812、6931、7051（4 次） |
+| uid 5（v2） | 6812、6931、7051（3 次） |
 
-| 角色 | 钱包/热键 | hotkey | uid |
-| --- | --- | --- | --- |
-| 子网 owner | pob-owner/default | 5GeadmDc3mbEPbN8YqP3o6HuJYYFoea9NbyJqF4xzfHz1QCm | 0 |
-| 验证者 | pob-val/default | 5CUhuVmREULRzUQDojtj6DwYhri1Sf2MZaeCSMaNWmpang93 | 3 |
-| 矿工 m1（搜索预算 20000） | pob-miner/m1 | 5Dkr2apzKTxK5C4EbzEaUwn4aEsxbsHVpvbC5dcbyygLWq7f | 4 |
-| 矿工 m2（预算 400） | pob-miner/m2 | 5CCoeKSMrbxB4QfiTCDdVv8zjDhT5HegBHVFvEVJbBzKmT1z | 1 |
-| 矿工 m3（预算 40） | pob-miner/m3 | 5CVPpsFji8E2MmyUyCVkWXgC3w9BbetUi24hYxJvBCgaRLjt | 2 |
+6812 那一次两个验证者的日志写的都是 `set_weights failed: ChainError: Connection lost while waiting for a subscription response ... The transaction may already be on chain`，但链上 `last_update` = 6812，权重行也和日志里的滑动平均一致，说明它其实已经上链。
 
-复现：`export PATH=$HOME/.local/pobdocker/bin:$PATH; subnet/scripts/run_localnet.sh`（脚本幂等，可重复执行）。
+### 两个验证者的轮次 digest
 
-## 1. 启动链
+| 轮次 | uid 3 | uid 5（v2） |
+| --- | --- | --- |
+| r6600 | 4bd0ed73… | e3b0c442…（空：被拉黑，见第 3 节） |
+| r6780 | 84ae416efa80ae8d… | 84ae416efa80ae8d… ✔ |
+| r6840 | c42bd0b0298098fd… | c42bd0b0298098fd… ✔ |
+| r6900 | 11f1fe4f2a692c35… | 11f1fe4f2a692c35… ✔ |
+| r6960 | ab689aa4881a8d0f… | ab689aa4881a8d0f… ✔ |
+| r7020 | ae67260b707e0710… | ae67260b707e0710… ✔ |
 
-```
-$ docker run -d --rm --name pob_localnet -p 9944:9944 -p 9945:9945 ghcr.io/opentensor/subtensor-localnet:devnet-ready
-fda33d2116675de69fb77006aee7062a704abf1295b31bb2f1dcc904d07f5680
-chain block: 0
+v2 拿到 permit 之后，每一轮两个验证者独立重放 66 场比赛，得到的 digest 完全一致。
 
-$ docker ps
-pob_localnet ghcr.io/opentensor/subtensor-localnet:devnet-ready Up 11 minutes 0.0.0.0:9944-9945->9944-9945/tcp, ...
-```
-
-## 2. 钱包（btcli 9.23.2）
+### 结束时的权重和激励（`localnet_helper.py weights 2`，block 7073）
 
 ```
-$ btcli wallet create --uri alice --wallet.name alice --hotkey default --wallet-path $WP --no-use-password
-Wallet created from URI: //Alice
-$ btcli wallet create --wallet.name pob-owner --hotkey default --wallet-path $WP --no-use-password --n-words 12   # 同样建 pob-val
-$ btcli wallet create --wallet.name pob-miner --hotkey m1 --wallet-path $WP --no-use-password --n-words 12
-$ btcli wallet new-hotkey --wallet.name pob-miner --hotkey m2 --wallet-path $WP --no-use-password --n-words 12  # m3 同
+weights row of uid 3: [(1, 65535), (2, 35861), (4, 35989)]
+weights row of uid 5: [(1, 65535), (2, 37122), (4, 32289)]
+uid 1: incentive=0.4774 consensus=0.4770 emission=1.957272
+uid 2: incentive=0.2612 consensus=0.2610 emission=1.071026
+uid 3: dividends=0.9696 emission=3.975422 last_update=7053
+uid 4: incentive=0.2614 consensus=0.2620 emission=1.071725
+uid 5: dividends=0.0304 emission=0.124601 last_update=7053
 ```
 
-## 3. 从 Alice 转账
+| 矿工 | 训练预算 | 链上 incentive |
+| --- | --- | --- |
+| m2（uid 1） | 每轮 5 代 | **0.477** |
+| m1（uid 4） | 每轮 20 代 | 0.261 |
+| m3（uid 2） | 每轮 1 代 | 0.261 |
 
-```
-+ btcli wallet transfer --wallet.name alice --wallet-path $WP --destination 5DAhFBtBvyAVueS6ej7S2dSZ63Bn3fSqXDWJuLJbR5beqpJE --amount 5000 --network ws://127.0.0.1:9944 --no-prompt
-✅ Finalized. Block Hash: 0x57578a175dd271850b6785dc8f4a2c0c744bee896855fb0a3de9a3457cfe8fff
-Balance:
-  1,000,000.0000 τ ➡ 994,999.9998 τ
-✅ Your extrinsic has been included as 9-2
-（pob-val、pob-miner 同样各转 5000 τ：extrinsic 14-2、20-2）
-```
+两个验证者的 dividends（0.970 / 0.030）大致跟质押比例走（2937 α / 102 α）。
 
-（说明：调试脚本期间脚本被重跑了几次，每次都重新转了 5000 τ；之后加了 `logs/funded-*` 标记避免重复。所以 pob-val 余额是 24,998 τ，而不是 5,000。）
+**这次的结果里，算力最大的 m1 并没有赢。** m1 的训练器很快把机器人阶梯爬到了 `bear`（第 6 级），但它在和其他宠物的对战里经常输（r6960 是 0/12）。m2 的大脑在宠物对战里更强。这个子网的分数 80% 来自宠物之间的对战，所以“练得多”不一定等于“分高”。离线实验里（`scripts/local_demo.py` 和训练器的调试运行）预算和胜率大致单调，但会被个别种子打破。这是训练器的问题，不是评分路径的问题：可以给矿工训练加入更多宠物对手，或者用循环赛里的对手做 hall of fame。
 
-## 4. 创建子网
+## 6. 遇到的问题（如实记录）
 
-```
-+ btcli subnets burn-cost --network ws://127.0.0.1:9944
-Subnet burn cost: 1,000.0000 τ
-+ btcli subnets create --subnet-name prove-or-break ... (identity prompts answered empty)
-✅ Your extrinsic has been included as 622-2
-✅ Registered subnetwork with netuid: 2
-```
+1. **本地链在主机负载下分叉、变慢。** 主机负载很高（load average ≈ 30，主要是别的程序）。链节点日志出现 `TrieDB iteration error: Database missing expected key` 的 panic，`best` 在两个分叉之间来回跳，`finalized` 一度停在 #6681，出块从约 3 块/秒掉到约 0.13 块/秒。验证者原来每 0.125 秒查一次区块高度，现在改成每 1.5 秒查一次，之后链恢复（finalized 继续前进）。因为出块慢，轮次从 150 块改成 60 块（`run_localnet.sh` 的默认值也改了）。
+2. **第二个验证者的质押“消失”过一次。** 第一次给 v2 的质押 btcli 报了 websocket 错误（`Unable to reconnect because there are currently open subscriptions`）。手动重试后状态显示 99.75 α 并有 permit，但不久后又变回 0，coldkey 余额也回到原值，应该是落在了被丢弃的分叉上。中间一次重试报 `Transaction has a bad signature`，一次报节点 trap。链恢复后再试，结果是 `✅ Finalized. Stake added`，之后一直稳定。
+3. **验证者 v2 崩溃过一次。** 主循环的 `chain.block()` 遇到 `RpcConnectionError: no response during the WebSocket handshake`（节点过载），异常没有被捕获。现在主循环和等区块的地方都会重试，两个验证者都已换成新代码重启。
+4. **重启后第一次 set_weights 被链拒绝**（`A per-key rate limit blocked this extrinsic`）：进程重启后不知道上一次权重是 6812 上链的，下一轮自动成功了。
+5. **权重 commit-reveal 是关着的**（`commit_reveal_weights_enabled false`）。原因：这个镜像的 runtime（spec 424）比 SDK 11 旧，`bt.SetWeights` 的预检读不到 `SubnetEpochConsensus`，`pet/chain.py` 回退到普通的 `set_weights` extrinsic，而回退路径做不了时间锁 commit-reveal，所以之前由 owner 用 `btcli sudo set --param commit_reveal_weights_enabled --value false` 关掉了。注意：这只影响**权重**；矿工大脑本身的 commit-reveal 是子网协议的一部分，照常运行。在测试网 / 主网上走的是 `bt.SetWeights`，权重 commit-reveal 由 SDK 自动处理（这一点没有在测试网上实跑）。
+6. owner 改子网身份时，btcli 的交互默认值保留了旧的子网 URL，链上身份里还留着那一项（名字和描述已经换掉）。
 
-## 5. 启动排放
+## 7. 没做 / 没验证的
 
-```
-+ btcli subnets start --netuid 2 --wallet.name pob-owner --wallet-path $WP --network ws://127.0.0.1:9944 --no-prompt
-✅ Your extrinsic has been included as 655-2
-✅ Successfully started subnet 2's emission schedule.
-```
-
-## 6. 注册 1 个验证者 + 3 个矿工
-
-```
-+ btcli subnets register --netuid 2 --wallet.name pob-miner --hotkey m2 ... --no-prompt
-✅ Your extrinsic has been included as 762-2
-✅ Registered on netuid 2 with UID 1
-+ btcli subnets register --netuid 2 --wallet.name pob-miner --hotkey m3 ... --no-prompt
-✅ Your extrinsic has been included as 780-2
-✅ Registered on netuid 2 with UID 2
-+ btcli subnets register --netuid 2 --wallet.name pob-val --hotkey default ... --no-prompt
-❌ Failed: Subtensor returned: Unable to reconnect because there are currently open subscriptions.
-   （但链上查询显示该热键已注册为 uid 3，last_update=799：交易其实已上链，是 btcli 等待回执时 websocket 出错）
-+ btcli subnets register --netuid 2 --wallet.name pob-miner --hotkey m1 ... --no-prompt   （第一次报 "Subscription ... invalid"，重试成功）
-✅ Your extrinsic has been included as 821-4
-✅ Registered on netuid 2 with UID 4
-```
-
-## 6b. 关闭 commit-reveal（子网 owner）
-
-新子网默认 `commit_reveal_weights_enabled: true`。SDK 11 的时间锁 commit-reveal 路径需要比这个 localnet 镜像（spec 424）更新的链存储，所以在 localnet 上由 owner 关掉：
-
-```
-$ btcli sudo set --netuid 2 --param commit_reveal_weights_enabled --value false --wallet.name pob-owner --wallet-path $WP --network ws://127.0.0.1:9944 --no-prompt
-（之后 hyperparameters 显示 "commit_reveal_weights_enabled": false）
-```
-
-## 7. 给验证者质押，拿到 validator permit
-
-```
-+ btcli stake add --netuid 2 --amount 1000 --wallet.name pob-val --hotkey default --wallet-path $WP --network ws://127.0.0.1:9944 --no-safe-staking --no-mev-protection --no-prompt
-✅ Your extrinsic has been included as 1049-2
-✅ Finalized. Stake added to netuid: 2
-Balance:
-  24,998.8680 τ ➡ 23,998.8664 τ
-Subnet: 2 Stake:
-  0.0000 τ ➡ 496.7519 β
-uid 3 has a validator permit at block 1054
-```
-
-## 8. 运行矿工与验证者
-
-```
-miner-m1 pid 25929    （python subnet/neurons/miner.py --netuid 2 --subtensor.network ws://127.0.0.1:9944 --wallet.name pob-miner --wallet.hotkey m1 --wallet.path $WP --axon.port 8091 --axon.external_ip <本机局域网 IP> --search.budget 20000 --blacklist.force_validator_permit）
-miner-m2 pid 25933    （端口 8092，预算 400）
-miner-m3 pid 25937    （端口 8093，预算 40）
-validator pid 25980   （python subnet/neurons/validator.py --netuid 2 --subtensor.network ws://127.0.0.1:9944 --wallet.name pob-val --wallet.hotkey default --wallet.path $WP --neuron.round_blocks 40）
-```
-
-矿工日志（`logs/miner-m1.log`）：
-
-```
-17:24:08 INFO pob.miner | miner hotkey 5Dkr2apzKTxK5C4EbzEaUwn4aEsxbsHVpvbC5dcbyygLWq7f, netuid 2, network ws://127.0.0.1:9944, search budget 20000
-17:24:08 INFO pob.miner | registered as uid 4 (5 neurons on subnet)
-17:24:10 INFO pob.miner | serve_axon <本机局域网 IP>:8091 -> ExtrinsicResult(success=True, message='Success', block_hash='0x5ff5be4a…', extrinsic_id='1233-0004', ...)
-17:24:10 INFO pob.miner | serving BreakTask on http://0.0.0.0:8091/break
-17:24:16 INFO pob.miner | commit 13ff3c9fc365-3-inflate#1: found ['transfer', 'deposit:1', 'victim'] (score 1.000, 135 nodes) -> commitment b04ee874e373662a… for 5CUhuVmR
-17:24:16 INFO pob.miner | commit 13ff3c9fc365-1-access#2: found ['upgradeAdmin', 'sweep'] (score 1.000, 12 nodes) -> commitment 35d374dbd07bd54c… for 5CUhuVmR
-17:24:16 INFO pob.miner | reveal 13ff3c9fc365-1-access#2: ['upgradeAdmin', 'sweep'] to 5CUhuVmR
-17:24:16 INFO pob.miner | reveal 13ff3c9fc365-0-oracle#0: ['flash', 'in:A', 'deposit', 'borrow', 'out:A', 'repay'] to 5CUhuVmR
-```
-
-验证者日志（`logs/validator.log`），第一轮完整记录：
-
-```
-17:24:16 INFO pob.validator | validator hotkey 5CUhuVmREULRzUQDojtj6DwYhri1Sf2MZaeCSMaNWmpang93, netuid 2, network ws://127.0.0.1:9944, round 40 blocks, block time 0.25s
-17:24:16 INFO pob.validator | hyperparameters: tempo=10 weights_rate_limit=100 weights_version=0 commit_reveal=False min_allowed_weights=1
-17:24:16 INFO pob.validator | round @1240 beacon 0x13ff3c9fc36530ce… tasks ['13ff3c9fc365-0-oracle#0', '13ff3c9fc365-1-access#2', '13ff3c9fc365-2-reentry#0', '13ff3c9fc365-3-inflate#1']
-17:24:16 INFO pob.validator |   5 neurons, 3 with a served axon (queried), my uid 3, permit True
-17:24:16 INFO pob.validator |   commit uid 1 13ff3c9fc365-1-access#2: 10f3285bd309ee9d…
-17:24:16 INFO pob.validator |   commit uid 2 13ff3c9fc365-1-access#2: 0f2ae3f9fb3a106a…
-17:24:16 INFO pob.validator |   commit uid 4 13ff3c9fc365-0-oracle#0: d27b72ea8fa8ed82…
-17:24:16 INFO pob.validator |   commit uid 4 13ff3c9fc365-1-access#2: 35d374dbd07bd54c…
-   …（共 8 条 commit）
-17:24:16 INFO pob.validator |   waiting for commit deadline block 1260 (now 1259)
-17:24:16 INFO pob.validator |   replay uid 4 13ff3c9fc365-0-oracle#0: broken=True severity=1.000 score=1.000 share=1.000 calls=['flash', 'in:A', 'deposit', 'borrow', 'out:A', 'repay'] | 协议坏账 1900 USD
-17:24:16 INFO pob.validator |   replay uid 1 13ff3c9fc365-1-access#2: broken=True severity=1.000 score=1.000 share=0.333 calls=['upgradeAdmin', 'sweep'] | 攻击者取走 100 / 100 ETH
-17:24:16 INFO pob.validator |   replay uid 2 13ff3c9fc365-1-access#2: broken=True severity=1.000 score=1.000 share=0.333 calls=['upgradeAdmin', 'sweep'] | 攻击者取走 100 / 100 ETH
-17:24:16 INFO pob.validator |   replay uid 4 13ff3c9fc365-1-access#2: broken=True severity=1.000 score=1.000 share=0.333 calls=['upgradeAdmin', 'sweep'] | 攻击者取走 100 / 100 ETH
-17:24:16 INFO pob.validator |   replay uid 1 13ff3c9fc365-2-reentry#0: broken=True severity=0.900 score=0.900 share=0.450 calls=['fb:withdraw', 'deposit:10', 'withdraw'] | 其他用户损失 90 / 100 ETH
-17:24:16 INFO pob.validator |   replay uid 4 13ff3c9fc365-2-reentry#0: broken=True severity=0.900 score=0.900 share=0.450 calls=['deposit:10', 'fb:withdraw', 'withdraw'] | 其他用户损失 90 / 100 ETH
-17:24:16 INFO pob.validator |   replay uid 1 13ff3c9fc365-3-inflate#1: broken=True severity=1.000 score=1.000 share=0.500 calls=['deposit:1', 'transfer', 'victim'] | 受害者 1000 本金只能赎回 0
-17:24:16 INFO pob.validator |   replay uid 4 13ff3c9fc365-3-inflate#1: broken=True severity=1.000 score=1.000 share=0.500 calls=['transfer', 'deposit:1', 'victim'] | 受害者 1000 本金只能赎回 0
-17:24:16 INFO pob.validator |   round scores {1: 0.3208, 2: 0.0833, 4: 0.5708}
-17:24:16 INFO pob.validator |   moving avg   {1: 0.0962, 2: 0.025, 4: 0.1712}
-17:24:16 INFO pob.validator |   set_weights (plaintext path, version_key 100): {1: 0.0962, 2: 0.025, 4: 0.1712}
-17:24:16 WARNING pob.chain | SetWeights intent unsupported by this runtime (storage function SubtensorModule.SubnetEpochConsensus not found); using legacy set_weights extrinsic
-17:24:19 INFO pob.validator |   set_weights OK at block 1260: {'success': True, 'block_hash': '0x9d3ce1491ba3aec32bcc54035b4c693af03f880575a483bedefc167c62569025', 'extrinsic_id': '1261-0002', 'data': {}}
-```
-
-之后的轮次遵守 `weights_rate_limit`（100 块）：
-
-```
-17:24:29 INFO pob.validator |   weights: rate limit 100 blocks, 60 to go
-17:24:41 INFO pob.validator |   weights: rate limit 100 blocks, 20 to go
-17:24:56 INFO pob.validator |   set_weights OK at block 1380: {'success': True, 'block_hash': '0x1b27122ada4ee209d3be9d43cdb1e31eb24af5ad7f117dc37507fcf7d03982e4', 'extrinsic_id': '1382-0002', 'data': {}}
-17:25:06 INFO pob.validator |   moving avg   {1: 0.2669, 2: 0.0693, 4: 0.4749}
-```
-
-## 9. 链上结果
-
-链上 Weights 存储与 metagraph（`scripts/localnet_helper.py weights 2`，读的是 `SubtensorModule.Weights` 与 SDK metagraph）：
-
-```
-block 1458
-  weights row of uid 3: [(1, 36834), (2, 9567), (4, 65535)]
-  uid 0: incentive=0.0000 dividends=0.0000 consensus=0.0000 trust=0.0000 emission=0.000000 last_update=622
-  uid 1: incentive=0.3291 dividends=0.0000 consensus=0.3291 trust=0.0000 emission=1.349166 last_update=762
-  uid 2: incentive=0.0855 dividends=0.0000 consensus=0.0855 trust=0.0000 emission=0.350423 last_update=780
-  uid 3: incentive=0.0000 dividends=1.0000 consensus=0.0000 trust=0.0000 emission=4.100023 last_update=1382
-  uid 4: incentive=0.5855 dividends=0.0000 consensus=0.5855 trust=0.0000 emission=2.400434 last_update=821
-```
-
-`btcli subnets list --network ws://127.0.0.1:9944`：
-
-```
- Netuid ┃ Name             ┃ Price (Τ_in/α_in) ┃ Market Cap ┃ ... ┃ P (Τ_in, α_in)    ┃ Stake (α_out) ┃ Supply (α)    ┃ Tempo (k/n) ┃ Mechanisms
-   0    │ τ root           │ 1.0000 τ/Τ        │ τ 0.00     │ ... │ -, -              │ Τ 0.00        │ 0.00 Τ /21M   │ -/-         │     1
-   2    │ β prove-or-break │ 4.0147 τ/β        │ τ 6.90k    │ ... │ τ 2.00k, 499.08 β │ 1.22k β       │ 1.72k β /21M  │ 7/10        │     1
-   1    │ α apex           │ 1.0000 τ/α        │ τ 11.00    │ ... │ τ 10.00, 10.00 α  │ 1.00 α        │ 11.00 α /21M  │ 77/100      │     1
-```
-
-（netuid 1 "apex" 是镜像自带的子网，不是我们建的。）
-
-`btcli subnets show --netuid 2 --network ws://127.0.0.1:9944`：
-
-```
-                               Subnet 2: prove-or-break
-                              Network: local • Mechanism 0
- UID ┃ Stake (β) ┃ Alpha (β) ┃ Tao (τ) ┃ Dividends ┃ Incentive ┃ Emissions (β) ┃ Hotkey ┃ Coldkey ┃ Identity
-  0  │  522.40 β │  522.40 β │  τ 0.00 │ 0.000000  │ 0.000000  │  0.000000 β   │ 5Geadm │ 5DAhFB  │ (*Owner controlled)
-  3  │  646.06 β │  646.06 β │  τ 0.00 │ 1.000000  │ 0.000000  │  4.100023 β   │ 5CUhuV │ 5CLrqC  │ ~
-  4  │   28.81 β │   28.81 β │  τ 0.00 │ 0.000000  │ 0.585458  │  2.400434 β   │ 5Dkr2a │ 5FX4qC  │ ~
-  1  │   16.19 β │   16.19 β │  τ 0.00 │ 0.000000  │ 0.329061  │  1.349166 β   │ 5CCoeK │ 5FX4qC  │ ~
-  2  │    4.21 β │    4.21 β │  τ 0.00 │ 0.000000  │ 0.085466  │  0.350423 β   │ 5CVPps │ 5FX4qC  │ ~
-  Owner: 5DAhFBtBvyAVueS6ej7S2dSZ63Bn3fSqXDWJuLJbR5beqpJE
-  Tempo: 4/10
-  Registration cost (recycled): τ 0.5812
-```
-
-结论：激励按矿工能力排序：m1（预算 20000，uid 4）0.5855 > m2（预算 400，uid 1）0.3291 > m3（预算 40，uid 2）0.0855，验证者拿到全部分红。
-
-## 过程中遇到的失败（如实记录）
-
-1. `subnets.all()`（SDK 11）在这个 runtime 上报 `StorageFunctionNotFound: SubtensorModule.CurrentDissolveCleanupStatus`。辅助脚本改为直接读 `SubtensorModule.SubnetOwner` 映射。
-2. `btcli subnets create --no-prompt` 仍然交互式询问子网身份字段：空字符串会被当成"未提供"而继续提示，填空格会被 GitHub URL 校验拒绝。最后用标准输入喂空行（全部留空）。
-3. `btcli subnets register` 偶尔报 `Unable to reconnect because there are currently open subscriptions` 或 `Subscription ... invalid`，但交易有时其实已上链。脚本改为注册后查链确认，失败才重试。
-4. 新子网默认开启 commit-reveal。SDK 11 的 `bt.SetWeights` 预检读取 `SubtensorModule.SubnetEpochConsensus`，spec 424 没有这个存储。`pob/chain.py` 遇到这种情况会回退到普通的 `set_weights` extrinsic（`bt.calls.SubtensorModule.set_weights` + `submit_call(signer="hotkey")`，用 SDK 自带的 `clip_to_max_weight`/`normalize` 处理权重）。localnet 上由 owner 关掉 commit-reveal。**所以这次 localnet 实跑没有走时间锁 commit-reveal 权重路径。**
-5. 链拒绝在 `serve_axon` 里登记 `127.0.0.1`（`An invalid IP address is passed to the serve function`）。改为登记本机局域网 IP（<本机局域网 IP>），矿工监听 0.0.0.0。
+- 没在测试网上跑（只做过只读查询）。
+- 抄袭者和作弊者没有在本地链上跑，只在 `scripts/local_demo.py`（离线）和 pytest 里验证过。
+- 两个验证者在同一台机器上、读同一个节点；不同节点看到不同分叉时，同一轮可能拿到不同的区块哈希，digest 就会不同。这种情况这次没有遇到。

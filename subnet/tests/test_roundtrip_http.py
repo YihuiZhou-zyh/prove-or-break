@@ -1,16 +1,19 @@
-"""Real localhost round trip: miner HTTP servers + validator, btauth/1 signatures with real SDK
-keypairs (well-known dev URIs //Alice etc., in memory only), stub chain (no network, no funds)."""
+"""Real localhost round trip: miner HTTP servers + validator, btauth/1 signatures with real SDK keypairs
+(well-known dev URIs //Alice etc., in memory only), stub chain (no network, no funds)."""
+import json
 import logging
 import threading
 
 import pytest
+from bittensor.http_auth import InMemoryNonceStore
 from bittensor.keyfiles import Keypair
 
 from neurons import miner as miner_mod
 from neurons import validator as validator_mod
-from pob.chain import NeuronView
-from pob.protocol import BreakTask
-from pob.transport import MinerServer, query
+from pet import sim
+from pet.chain import NeuronView
+from pet.protocol import ArenaEntry, verify_reveal
+from pet.transport import MinerServer, query
 
 
 class StubChain:
@@ -43,14 +46,20 @@ class StubChain:
 
 
 @pytest.fixture()
-def net():
+def net(tmp_path):
     chain = StubChain()
-    val, honest, weak, outsider = (Keypair.create_from_uri(u) for u in ("//Alice", "//Bob", "//Charlie", "//Dave"))
-    servers = []
+    val, strong, weak, copy, outsider = (Keypair.create_from_uri(u) for u in ("//Alice", "//Bob", "//Charlie", "//Eve", "//Dave"))
+    rival = sim.rivals[-1]  # strongest pre-trained pet, exported like the web game would
+    export = tmp_path / "pet.json"
+    export.write_text(json.dumps({"genome": rival["fighter"]["genome"], "skills": rival["fighter"]["skills"], "name": rival["name"]}))
+    bare = tmp_path / "bare.json"
+    bare.write_text(json.dumps(rival["fighter"]["genome"]))
     log = logging.getLogger("test")
-    miners = {}
-    for kp, budget in ((honest, 20000), (weak, 40)):
-        args = miner_mod.get_args(["--axon.port", "0", "--search.budget", str(budget), "--blacklist.force_validator_permit"])
+    servers, miners = [], {}
+    specs = [(strong, ["--genome.file", str(export)]), (weak, ["--train.generations", "0"]), (copy, ["--genome.file", str(bare)])]
+    for kp, extra in specs:
+        args = miner_mod.get_args(["--axon.port", "0", "--blacklist.force_validator_permit", "--wallet.hotkey", kp.ss58_address[:6],
+                                   "--genome.out", str(tmp_path / ("g-%s.json" % kp.ss58_address[:6]))] + extra)
         m = miner_mod.Miner(args, chain, kp, log)
         srv = MinerServer("127.0.0.1", 0, m)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -60,50 +69,52 @@ def net():
         NeuronView(i + 1, hk, ep, False, 0.0) for i, (hk, (m, ep)) in enumerate(miners.items())]
     for m, _ in miners.values():
         m.sync()
-    yield chain, val, honest, weak, outsider, miners
+    yield chain, val, strong, weak, copy, outsider, miners, tmp_path
     for s in servers:
         s.shutdown()
 
 
 def test_full_round_over_http(net):
-    chain, val, honest, weak, outsider, miners = net
-    args = validator_mod.get_args(["--neuron.round_blocks", "10", "--neuron.timeout", "10"])
+    chain, val, strong, weak, copy, outsider, miners, tmp = net
+    args = validator_mod.get_args(["--neuron.round_blocks", "10", "--neuron.timeout", "10", "--arena.k", "2",
+                                   "--neuron.state_file", str(tmp / "state.json"), "--wallet.hotkey", "t"])
     v = validator_mod.Validator(args, chain, val, logging.getLogger("test.validator"))
-    rs = v.run_round(1000)
-    assert rs[1] > 0.5  # deep searcher breaks all four tasks
-    assert rs[1] > rs[2] >= 0  # budget 40 cannot solve oracle / inflate
+    res = v.run_round(1000)
+    by = {x.uid: x for x in res.verdicts}
+    # uid 1 (game export) and uid 3 (same genome, bare array) committed at the same block: they split
+    assert by[1].status == by[3].status == "played" and by[1].owners == 2
+    assert abs(by[1].score - by[3].score) < 1e-12
+    assert by[2].status == "played" and by[1].win_rate > by[2].win_rate  # trained pet beats a newborn
+    assert len(res.players) == 2 and len(res.digest) == 64
+    # a second validator replaying the same reveals gets the same round digest
+    args2 = validator_mod.get_args(["--neuron.round_blocks", "10", "--arena.k", "2",
+                                    "--neuron.state_file", str(tmp / "state2.json"), "--wallet.hotkey", "t2"])
+    v2 = validator_mod.Validator(args2, chain, val, logging.getLogger("test.validator2"))
+    chain.n = 1000  # same round, replayed
+    res2 = v2.run_round(1000)
+    assert res2.digest == res.digest
     v.maybe_set_weights()
     weights, vk = chain.weights[-1]
     assert vk == args.version_key and weights[1] > weights.get(2, 0)
 
 
-def test_blacklist_and_signatures(net):
-    chain, val, honest, weak, outsider, miners = net
-    m, ep = miners[honest.ss58_address]
-    from bittensor.http_auth import InMemoryNonceStore
-
-    task = BreakTask("access", 0, "t-0-access#0", "commit", 10**9)
-    resp, err = query(val, val.ss58_address, ep, honest.ss58_address, task, 10, InMemoryNonceStore())
-    assert err is None and resp.commitment and resp.calls is None  # commit returns only the hash
-    # unregistered caller -> 403
-    resp, err = query(outsider, outsider.ss58_address, ep, honest.ss58_address, task, 10, InMemoryNonceStore())
-    assert resp is None and "403" in err
-    # registered but no validator permit (a miner hotkey) -> 403 under --blacklist.force_validator_permit
-    resp, err = query(weak, weak.ss58_address, ep, honest.ss58_address, task, 10, InMemoryNonceStore())
-    assert resp is None and "403" in err
-    # request signed for another receiver -> 401
-    resp, err = query(val, val.ss58_address, ep, weak.ss58_address, task, 10, InMemoryNonceStore())
-    assert resp is None and "401" in err
-    # the reveal comes back signed by the miner hotkey and opens the commitment
-    from pob.protocol import verify_reveal
-
-    r = BreakTask("access", 0, task.task_id, "reveal", 10**9)
-    resp, err = query(val, val.ss58_address, ep, honest.ss58_address, r, 10, InMemoryNonceStore())
-    assert err is None and resp.calls is None  # commit deadline (block 1e9) not reached: reveal refused
-    t2 = BreakTask("reentry", 1, "t-1-reentry#1", "commit", 0)
-    resp, err = query(val, val.ss58_address, ep, honest.ss58_address, t2, 10, InMemoryNonceStore())
-    c = resp.commitment
-    r2 = BreakTask("reentry", 1, t2.task_id, "reveal", 0)
-    resp, err = query(val, val.ss58_address, ep, honest.ss58_address, r2, 10, InMemoryNonceStore())
-    assert err is None and verify_reveal(t2.task_id, c, resp.calls, resp.salt, honest.ss58_address)[0]
-    assert not verify_reveal(t2.task_id, c, resp.calls, resp.salt, weak.ss58_address)[0]
+def test_blacklist_signatures_and_reveal(net):
+    chain, val, strong, weak, copy, outsider, miners, tmp = net
+    m, ep = miners[strong.ss58_address]
+    e = ArenaEntry("r5000", "commit", 10 ** 9)
+    resp, err = query(val, val.ss58_address, ep, strong.ss58_address, e, 10, InMemoryNonceStore())
+    assert err is None and resp.commitment and resp.genome is None  # commit returns only the hash
+    resp, err = query(outsider, outsider.ss58_address, ep, strong.ss58_address, e, 10, InMemoryNonceStore())
+    assert resp is None and "403" in err  # unregistered caller
+    resp, err = query(weak, weak.ss58_address, ep, strong.ss58_address, e, 10, InMemoryNonceStore())
+    assert resp is None and "403" in err  # registered, no validator permit
+    resp, err = query(val, val.ss58_address, ep, weak.ss58_address, e, 10, InMemoryNonceStore())
+    assert resp is None and "401" in err  # signed for another receiver
+    r = ArenaEntry("r5000", "reveal", 10 ** 9)
+    resp, err = query(val, val.ss58_address, ep, strong.ss58_address, r, 10, InMemoryNonceStore())
+    assert err is None and resp.genome is None  # commit deadline not reached: reveal refused
+    e2 = ArenaEntry("r6000", "commit", 0)
+    c = query(val, val.ss58_address, ep, strong.ss58_address, e2, 10, InMemoryNonceStore())[0].commitment
+    resp, err = query(val, val.ss58_address, ep, strong.ss58_address, ArenaEntry("r6000", "reveal", 0), 10, InMemoryNonceStore())
+    assert err is None and verify_reveal(c, resp.genome, resp.skills, resp.salt, strong.ss58_address)[0]
+    assert not verify_reveal(c, resp.genome, resp.skills, resp.salt, weak.ss58_address)[0]

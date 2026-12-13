@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Prove-or-Break on a local subtensor chain, end to end:
+# Pet Arena (智宠擂台) subnet on a local subtensor chain, end to end:
 #   chain (docker) -> wallets -> fund from Alice -> create + start subnet -> register 1 validator + 3 miners
-#   -> stake for a validator permit -> run miners + validator in the background -> wait for weights on chain.
+#   -> stake for a validator permit -> run 3 training miners (budgets 20 / 5 / 1 generations per round)
+#   + validator in the background -> wait for weights on chain.
+# Optional: SECOND_VALIDATOR=1 registers + stakes a second validator hotkey (pob-val/v2) and runs it too,
+# to compare round digests. Wallet / container names keep their historical "pob" prefix.
 #
 # Follows the official local-build docs (docker image ghcr.io/opentensor/subtensor-localnet:devnet-ready,
 # `btcli wallet create --uri alice`, transfers from Alice, `btcli subnet create/start`) with the flags of the
@@ -22,7 +25,7 @@ WP="$POB_WALLET_PATH"; NET="$POB_NETWORK"
 CONTAINER="${CONTAINER:-pob_localnet}"
 IMAGE="ghcr.io/opentensor/subtensor-localnet:devnet-ready"
 LOGS="$SUBNET/logs"; mkdir -p "$LOGS" "$WP"
-ROUND_BLOCKS="${ROUND_BLOCKS:-40}"   # fast-blocks localnet: 0.25 s/block -> 10 s rounds
+ROUND_BLOCKS="${ROUND_BLOCKS:-60}"   # localnet block rate varied 0.1-3 blocks/s under load: 60 blocks = 20 s .. 8 min
 H="$PY $SUBNET/scripts/localnet_helper.py"
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 cli() { echo "+ btcli $*" | sed "s#$WP#\$WP#g"; "$BTCLI" "$@" < /dev/null; }
@@ -65,10 +68,10 @@ NETUID="${NETUID:-$($H netuid-of "$OWNER_CK")}"
 if [[ -z "$NETUID" ]]; then
   cli subnets burn-cost --network "$NET"
   # optional identity fields (github/contact/discord/logo/...) are answered with Enter = empty
-  echo "+ btcli subnets create --subnet-name prove-or-break ... (identity prompts answered empty)"
-  printf '\n%.0s' {1..40} | "$BTCLI" subnets create --subnet-name prove-or-break --wallet.name pob-owner --hotkey default \
+  echo "+ btcli subnets create --subnet-name pet-arena ... (identity prompts answered empty)"
+  printf '\n%.0s' {1..40} | "$BTCLI" subnets create --subnet-name pet-arena --wallet.name pob-owner --hotkey default \
       --wallet-path "$WP" --network "$NET" --no-mev-protection --no-prompt \
-      --subnet-url "https://prove-or-break.vercel.app" --description "Prove-or-Break: replayable exploit proofs"
+      --description "Pet Arena: trained pet brains fight deterministic, replayable sumo matches"
   NETUID="$($H netuid-of "$OWNER_CK")"
 fi
 [[ -n "$NETUID" ]] || { echo "could not find the new netuid"; exit 1; }
@@ -82,7 +85,12 @@ for i in $(seq 1 60); do
 done
 
 say "6. register validator + 3 miners (btcli 9 sometimes reports a websocket error although the extrinsic landed: verify and retry)"
-for wh in pob-val:default pob-miner:m1 pob-miner:m2 pob-miner:m3; do
+REG="pob-val:default pob-miner:m1 pob-miner:m2 pob-miner:m3"
+if [[ "${SECOND_VALIDATOR:-0}" == 1 ]]; then
+  [[ -f "$WP/pob-val/hotkeys/v2" ]] || (umask 077; cli wallet new-hotkey --wallet.name pob-val --hotkey v2 --wallet-path "$WP" --no-use-password --n-words 12 >> "$WP/create.log" 2>&1)
+  REG="$REG pob-val:v2"
+fi
+for wh in $REG; do
   w="${wh%%:*}"; h="${wh##*:}"
   hk="$($H ss58 "$w" "$h" hot)"
   for i in 1 2 3 4 5; do
@@ -105,6 +113,14 @@ cli stake add --netuid "$NETUID" --amount "${STAKE:-1000}" --wallet.name pob-val
     --network "$NET" --no-safe-staking --no-mev-protection --no-prompt
 fi
 $H wait-permit "$NETUID" "$VAL_HK" 600
+if [[ "${SECOND_VALIDATOR:-0}" == 1 ]]; then
+  VAL2_HK="$($H ss58 pob-val v2 hot)"
+  if ! $H wait-permit "$NETUID" "$VAL2_HK" 1 2>/dev/null; then
+    cli stake add --netuid "$NETUID" --amount "${STAKE2:-500}" --wallet.name pob-val --hotkey v2 --wallet-path "$WP" \
+        --network "$NET" --no-safe-staking --no-mev-protection --no-prompt
+  fi
+  $H wait-permit "$NETUID" "$VAL2_HK" 600
+fi
 $H status "$NETUID"
 
 say "8. run 3 miners + validator in the background (logs in $LOGS)"
@@ -113,13 +129,13 @@ start_bg() { local name="$1"; shift; if [[ -f "$LOGS/$name.pid" ]] && kill -0 "$
 # subtensor rejects 127.0.0.1 in serve_axon ("An invalid IP address is passed to the serve function"),
 # so publish this machine's LAN address; the miners bind 0.0.0.0 and the validator dials the on-chain axon.
 EXTERNAL_IP="${EXTERNAL_IP:-$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')}"
-echo "publishing miner axons at $EXTERNAL_IP"
+echo "publishing miner axons at the LAN address of this machine"
 port=8091
 for h in m1 m2 m3; do
-  budget=$([[ $h == m1 ]] && echo 20000 || ([[ $h == m2 ]] && echo 400 || echo 40))
+  gens=$([[ $h == m1 ]] && echo 20 || ([[ $h == m2 ]] && echo 5 || echo 1))   # training budget per round
   start_bg "miner-$h" "$SUBNET/neurons/miner.py" --netuid "$NETUID" --subtensor.network "$NET" \
       --wallet.name pob-miner --wallet.hotkey "$h" --wallet.path "$WP" \
-      --axon.port "$port" --axon.external_ip "$EXTERNAL_IP" --search.budget "$budget" \
+      --axon.port "$port" --axon.external_ip "$EXTERNAL_IP" --train.generations "$gens" \
       --blacklist.force_validator_permit --neuron.sync_seconds 10
   port=$((port + 1))
 done
@@ -127,6 +143,11 @@ sleep 8
 start_bg validator "$SUBNET/neurons/validator.py" --netuid "$NETUID" --subtensor.network "$NET" \
     --wallet.name pob-val --wallet.hotkey default --wallet.path "$WP" \
     --neuron.round_blocks "$ROUND_BLOCKS"
+if [[ "${SECOND_VALIDATOR:-0}" == 1 ]]; then
+  start_bg validator-v2 "$SUBNET/neurons/validator.py" --netuid "$NETUID" --subtensor.network "$NET" \
+      --wallet.name pob-val --wallet.hotkey v2 --wallet.path "$WP" \
+      --neuron.round_blocks "$ROUND_BLOCKS"
+fi
 
 say "9. wait for set_weights OK in the validator log"
 for i in $(seq 1 120); do grep -q "set_weights OK" "$LOGS/validator.log" && break; sleep 5; done

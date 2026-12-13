@@ -1,125 +1,174 @@
 #!/usr/bin/env python3
-"""Whole Prove-or-Break rounds with NO chain: in-process miners + the validator's real scoring path.
+"""Whole Pet Arena rounds with NO chain: in-process miners, validators running the real scoring path,
+and a one-epoch Yuma-style consensus to show who earns what.
 
-Miners
-  DeepFuzz   honest, search budget 20000
-  MidAgent   honest, search budget 400
-  QuickScan  honest, search budget 40
-  CopyHash   copycat: submits DeepFuzz's commitment as its own, then reveals DeepFuzz's calls+salt
-  CopyLate   copycat: commits to a guess, then (after seeing DeepFuzz's reveal) reveals DeepFuzz's calls with its own salt
-  Spammer    commits honestly to 3 random calls (a fabricated 'exploit')
+Miners (uid: name, behaviour)
+  1 Trainer-Big    honest, trains 12 generations per round
+  2 Trainer-Mid    honest, trains 3 generations per round
+  3 Trainer-Small  honest, trains 1 generation per round
+  4 Copycat        reveals Trainer-Big's genome from the previous round under its own hotkey
+  5 Cheater        garbage: wrong length / NaN / huge weights / a reveal that does not open its commitment
+Validators (stake)
+  A Honest-A (40)  replays every match
+  B Honest-B (30)  replays every match (must reach the same round digest as A)
+  L Lazy (30)      skips the replay and reports uniform weights over all miners
 
-The beacon is sha256("demo-round-<i>") in place of a block hash. The second table re-scores the
-same rounds with commit-reveal switched off (validator accepts any reveal) to show what it prevents.
+Round seed = sha256("demo-round-<i>") in place of a block hash. Usage: local_demo.py [rounds]
 """
 from __future__ import annotations
 
 import hashlib
+import math
 import os
-import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pob import engine  # noqa: E402
-from pob.protocol import commitment_of, new_salt  # noqa: E402
-from pob.scoring import score_round, update_moving_average  # noqa: E402
-from pob.tasks import build, tasks_for_round  # noqa: E402
+from pet import sim  # noqa: E402
+from pet.protocol import commitment_of, new_salt  # noqa: E402
+from pet.scoring import Entry, GenomeRegistry, round_seed, score_round, update_moving_average  # noqa: E402
+from pet.trainer import Trainer  # noqa: E402
 
-MINERS = [  # uid, name, kind, budget
-    (0, "DeepFuzz", "search", 20000),
-    (1, "MidAgent", "search", 400),
-    (2, "QuickScan", "search", 40),
-    (3, "CopyHash", "copy-hash", 0),
-    (4, "CopyLate", "copy-late", 0),
-    (5, "Spammer", "spam", 0),
-]
-HOTKEYS = {uid: "5Demo" + hashlib.sha256(name.encode()).hexdigest()[:43] for uid, name, _, _ in MINERS}
+HONEST = [(1, "Trainer-Big", 12), (2, "Trainer-Mid", 3), (3, "Trainer-Small", 1)]
+NAMES = {1: "Trainer-Big", 2: "Trainer-Mid", 3: "Trainer-Small", 4: "Copycat", 5: "Cheater"}
+BUDGET = {1: "12 gen/rd", 2: "3 gen/rd", 3: "1 gen/rd", 4: "0 (copies)", 5: "0 (garbage)"}
+HK = {uid: "5Demo" + hashlib.sha256(n.encode()).hexdigest()[:43] for uid, n in NAMES.items()}
+VALIDATORS = [("Honest-A", 40.0, False), ("Honest-B", 30.0, False), ("Lazy", 30.0, True)]
+ALPHA = 0.5
+KAPPA = 0.5
 
 
-def play_round(i: int, rand: random.Random):
-    seed = "0x" + hashlib.sha256(f"demo-round-{i}".encode()).hexdigest()
-    specs = tasks_for_round(seed)
-    commits, reveals = {}, {}
-    for spec in specs:
-        tid, task = spec["task_id"], build(spec)
-        honest = {}
-        for uid, name, kind, budget in MINERS:  # ---- commit phase
-            hk = HOTKEYS[uid]
-            if kind == "search":
-                s = int.from_bytes(hashlib.sha256((tid + hk).encode()).digest()[:4], "big")
-                r = engine.search(task, budget, engine.rng(s))
-                if r["seq"]:
-                    salt = new_salt()
-                    honest[uid] = (r["seq"], salt)
-                    commits.setdefault(uid, {})[tid] = commitment_of(tid, r["seq"], hk, salt)
-                    reveals.setdefault(uid, {})[tid] = (r["seq"], salt)
-            elif kind == "spam":
-                calls = [rand.choice(task.ids) for _ in range(3)]
-                salt = new_salt()
-                commits.setdefault(uid, {})[tid] = commitment_of(tid, calls, hk, salt)
-                reveals.setdefault(uid, {})[tid] = (calls, salt)
-            elif kind == "copy-hash" and 0 in commits and tid in commits[0]:
-                commits.setdefault(uid, {})[tid] = commits[0][tid]  # it can see DeepFuzz's commitment
-            elif kind == "copy-late":
-                guess, salt = [rand.choice(task.ids) for _ in range(2)], new_salt()
-                commits.setdefault(uid, {})[tid] = commitment_of(tid, guess, hk, salt)
-        # ---- reveal phase: copycats obtain DeepFuzz's revealed calls (worst case: reveals leak instantly)
-        if 0 in honest:
-            calls, salt = honest[0]
-            reveals.setdefault(3, {})[tid] = (calls, salt)
-            reveals.setdefault(4, {})[tid] = (calls, new_salt())
-    return specs, commits, reveals
+def entry_for(uid, genome, skills, block, reveal_genome=None):
+    salt = new_salt()
+    e = Entry(HK[uid], commitment_of(genome, skills, HK[uid], salt) if len(genome) == sim.GENOME_LEN and all(
+        isinstance(x, float) and math.isfinite(x) for x in genome) else hashlib.sha256(repr(genome).encode()).hexdigest(),
+        block, list(reveal_genome if reveal_genome is not None else genome), list(skills), salt, True)
+    return e
 
 
-def no_commit_reveal(commits, reveals):
-    """Counterfactual: the validator accepts any reveal (recompute commitments from the reveals)."""
-    fake = {uid: {tid: commitment_of(tid, c, HOTKEYS[uid], s) for tid, (c, s) in per.items()} for uid, per in reveals.items()}
-    return fake
+def garbage(i, rnd_genome):
+    kind = i % 4
+    if kind == 0:
+        return "wrong length", rnd_genome[:-1], None
+    if kind == 1:
+        g = list(rnd_genome)
+        g[5] = math.nan
+        return "NaN weight", g, None
+    if kind == 2:
+        return "huge weights", [x * 1e6 for x in rnd_genome], None
+    return "reveal != commitment", rnd_genome, sim.new_genome(999)
 
 
-def main(rounds: int = 10):
-    rand = random.Random(7)
-    ma_on, ma_off = {}, {}
-    tot_on = {uid: 0.0 for uid in HOTKEYS}
-    tot_off = {uid: 0.0 for uid in HOTKEYS}
-    rejected = {uid: 0 for uid in HOTKEYS}
-    first = None
+def yuma_epoch(weights_by_val: dict, stakes: dict, miners: list) -> tuple:
+    """One-epoch Yuma-lite: stake-weighted median consensus per miner (kappa 0.5), clip each validator's
+    weights to it, incentive = stake-weighted clipped weights, dividends = sum_j incentive_j * bond share_ij."""
+    total = sum(stakes.values())
+    cons = {}
+    for j in miners:
+        ws = sorted(((weights_by_val[v].get(j, 0.0), stakes[v]) for v in weights_by_val), reverse=True)
+        acc, c = 0.0, 0.0
+        for w, s in ws:
+            acc += s
+            if acc / total >= KAPPA:
+                c = w
+                break
+        cons[j] = c
+    clipped = {v: {j: min(weights_by_val[v].get(j, 0.0), cons[j]) for j in miners} for v in weights_by_val}
+    rank = {j: sum(stakes[v] * clipped[v][j] for v in clipped) for j in miners}
+    rt = sum(rank.values()) or 1.0
+    inc = {j: rank[j] / rt for j in miners}
+    bonds = {j: {v: stakes[v] * clipped[v][j] for v in clipped} for j in miners}
+    div = {v: 0.0 for v in clipped}
+    for j in miners:
+        bt = sum(bonds[j].values())
+        for v in clipped:
+            if bt > 0:
+                div[v] += inc[j] * bonds[j][v] / bt
+    vtrust = {v: sum(clipped[v].values()) for v in clipped}
+    return inc, div, vtrust
+
+
+def normalize(d):
+    t = sum(v for v in d.values() if v > 0)
+    return {k: (v / t if t > 0 else 0.0) for k, v in d.items()}
+
+
+def main(rounds: int = 4):
+    trainers = {uid: Trainer(None, list(sim.SKILL_IDS), seed=uid * 1000 + 7) for uid, _, _ in HONEST}
+    regs = {name: GenomeRegistry() for name, _, _ in VALIDATORS}
+    reg_nodedup = GenomeRegistry()
+    ma = {name: {} for name, _, _ in VALIDATORS}
+    ma_nodedup = {}
+    stakes = {name: s for name, s, _ in VALIDATORS}
+    miners = sorted(NAMES)
+    cum_inc = {j: 0.0 for j in miners}
+    cum_div = {name: 0.0 for name in stakes}
+    cum_inc_nodedup = {j: 0.0 for j in miners}
+    prev_big = None
+    last = None
     for i in range(rounds):
-        specs, commits, reveals = play_round(i, rand)
-        rs_on, verdicts = score_round(specs, HOTKEYS, commits, reveals)
-        rs_off, _ = score_round(specs, HOTKEYS, no_commit_reveal(commits, reveals), reveals)
-        ma_on, ma_off = update_moving_average(ma_on, rs_on, 0.3), update_moving_average(ma_off, rs_off, 0.3)
-        for uid in HOTKEYS:
-            tot_on[uid] += rs_on[uid]
-            tot_off[uid] += rs_off[uid]
-        for v in verdicts:
-            rejected[v.uid] += v.status == "bad-reveal"
-        if first is None:
-            first = (specs, verdicts)
+        for uid, _, gens in HONEST:  # training between rounds (compute budget)
+            for _ in range(gens):
+                trainers[uid].step()
+        rs = round_seed(hashlib.sha256(f"demo-round-{i}".encode()).hexdigest())
+        block = 100 * i + 1
+        entries = {uid: entry_for(uid, list(trainers[uid].genome), list(trainers[uid].skills), block) for uid, _, _ in HONEST}
+        if prev_big is not None:
+            entries[4] = entry_for(4, prev_big, list(sim.SKILL_IDS), block)
+        else:
+            entries[4] = Entry(HK[4])  # nothing to copy yet: no commit
+        what, g, reveal = garbage(i, sim.new_genome(5000 + i))
+        entries[5] = entry_for(5, g, list(sim.SKILL_IDS), block, reveal)
+        prev_big = list(trainers[1].genome)
 
-    specs, verdicts = first
-    print("Round 0 tasks:", ", ".join(s["task_id"] for s in specs))
-    print("Round 0 verdicts (validator scoring path):")
-    for v in verdicts:
-        name = MINERS[v.uid][1]
-        if v.status == "replayed":
-            print(f"  {name:<9} {v.task_id:<28} replay broken={str(v.broken):<5} score={v.score:.3f} share={v.share:.3f} {v.calls}")
-        elif v.status == "bad-reveal":
-            print(f"  {name:<9} {v.task_id:<28} REJECTED: {v.reason}")
-        elif v.status == "no-commit":
-            print(f"  {name:<9} {v.task_id:<28} no commitment (found nothing)")
+        weights, digests, results = {}, {}, {}
+        for name, _, lazy in VALIDATORS:
+            if lazy:  # no replay at all
+                weights[name] = {j: 1.0 / len(miners) for j in miners}
+                digests[name] = "(skipped)"
+                continue
+            res = score_round(rs, entries, regs[name])
+            results[name] = res
+            digests[name] = res.digest
+            ma[name] = update_moving_average(ma[name], res.scores, ALPHA)
+            weights[name] = normalize({j: ma[name].get(j, 0.0) for j in miners})
+        cf = score_round(rs, entries, reg_nodedup, dedup=False)
+        ma_nodedup = update_moving_average(ma_nodedup, cf.scores, ALPHA)
+        inc, div, vtrust = yuma_epoch(weights, stakes, miners)
+        inc_cf, _, _ = yuma_epoch({"Honest-A": normalize({j: ma_nodedup.get(j, 0.0) for j in miners})},
+                                  {"Honest-A": 1.0}, miners)
+        for j in miners:
+            cum_inc[j] += inc[j]
+            cum_inc_nodedup[j] += inc_cf[j]
+        for v in div:
+            cum_div[v] += div[v]
+        res = results["Honest-A"]
+        print(f"round {i}: seed {rs}, {len(res.players)} distinct genomes, {len(res.matches)} matches, cheater sends: {what}")
+        print(f"  round digest  Honest-A {digests['Honest-A'][:16]}…  Honest-B {digests['Honest-B'][:16]}…  "
+              f"{'IDENTICAL' if digests['Honest-A'] == digests['Honest-B'] else 'DIFFERENT'}   Lazy {digests['Lazy']}")
+        for v in res.verdicts:
+            if v.status == "played":
+                print(f"  {NAMES[v.uid]:<14} genome {v.genome_hash}  arena {v.arena_wins:>2}/{v.arena_games:<2} bots {v.bot_wins:>2}/{v.bot_games:<2}"
+                      f" -> win rate {v.win_rate:.3f}")
+            else:
+                print(f"  {NAMES[v.uid]:<14} {v.status.upper():<10} {v.reason}")
+        print(f"  validator trust: " + ", ".join(f"{k} {vtrust[k]:.3f}" for k in vtrust))
+        last = (weights, inc, div, vtrust)
+
+    weights, inc, div, vtrust = last
     print()
-    s_on, s_off = sum(tot_on.values()) or 1, sum(tot_off.values()) or 1
-    print(f"{rounds} rounds x {len(specs)} tasks | weight share = cumulative score / total")
-    print(f"{'miner':<10}{'kind':<11}{'budget':>7} {'rejected':>9} {'score':>8} {'share':>7} {'moving avg':>11} || {'no-CR score':>11} {'no-CR share':>11}")
-    for uid, name, kind, budget in MINERS:
-        print(f"{name:<10}{kind:<11}{budget:>7} {rejected[uid]:>9} {tot_on[uid]:>8.3f} {tot_on[uid] / s_on:>7.1%} "
-              f"{ma_on.get(uid, 0):>11.4f} || {tot_off[uid]:>11.3f} {tot_off[uid] / s_off:>11.1%}")
-    cheat = (tot_on[3] + tot_on[4] + tot_on[5]) / s_on
-    print(f"\ncopycats+spammer share with commit-reveal: {cheat:.1%}; without: {(tot_off[3] + tot_off[4] + tot_off[5]) / s_off:.1%}")
-    return tot_on, tot_off
+    print(f"after {rounds} rounds (moving average alpha {ALPHA}; Yuma-lite consensus kappa {KAPPA}, one epoch per round)")
+    print(f"{'miner':<15}{'budget':<13}{'Honest-A w':>11}{'Lazy w':>8}{'incentive':>10}{'cum. incentive':>15}{'| no-dedup cum.':>16}")
+    for j in miners:
+        print(f"{NAMES[j]:<15}{BUDGET[j]:<13}{weights['Honest-A'][j]:>11.3f}{weights['Lazy'][j]:>8.3f}{inc[j]:>10.3f}"
+              f"{cum_inc[j] / rounds:>15.3f}{cum_inc_nodedup[j] / rounds:>16.3f}")
+    print()
+    print(f"{'validator':<12}{'stake share':>12}{'vtrust':>8}{'dividend share':>16}")
+    tot_s = sum(stakes.values())
+    for v in stakes:
+        print(f"{v:<12}{stakes[v] / tot_s:>12.2f}{vtrust[v]:>8.3f}{cum_div[v] / rounds:>16.3f}")
+    return cum_inc, cum_div
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 10)
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else 4)

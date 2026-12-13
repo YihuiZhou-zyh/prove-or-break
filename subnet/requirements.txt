@@ -7,3 +7,5 @@ bittensor-cli==9.23.2
 bittensor-wallet==4.1.0
 # tests
 pytest==9.2.0
+# The live cross-check test (tests/test_sim_crosscheck.py) also needs `node` on PATH to run src/pet/sim.js;
+# without node it is skipped and only the committed fixtures are checked.

@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-log = logging.getLogger("pob.chain")
+log = logging.getLogger("pet.chain")
 
 
 @dataclass

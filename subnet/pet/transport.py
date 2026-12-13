@@ -1,7 +1,7 @@
 """btauth/1-signed HTTP transport (stdlib only), replacing the removed Axon/Dendrite.
 
-Request : validator signs (method POST, path /break, body, receiver = miner hotkey).
-Response: miner signs (method POST, path /break/response, body, receiver = validator hotkey),
+Request : validator signs (method POST, path /arena, body, receiver = miner hotkey).
+Response: miner signs (method POST, path /arena/response, body, receiver = validator hotkey),
 so the validator knows the commitment/reveal really came from that miner hotkey.
 """
 from __future__ import annotations
@@ -14,18 +14,18 @@ from typing import Callable, Optional
 
 import bittensor as bt
 
-from .protocol import PATH, BreakTask
+from .protocol import PATH, ArenaEntry
 
-log = logging.getLogger("pob.transport")
+log = logging.getLogger("pet.transport")
 RESPONSE_PATH = PATH + "/response"
 MAX_BODY = 64 * 1024
 _NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # miners are reached directly
 
 
-def query(signer, validator_hotkey: str, endpoint: str, miner_hotkey: str, task: BreakTask, timeout: float,
+def query(signer, validator_hotkey: str, endpoint: str, miner_hotkey: str, entry: ArenaEntry, timeout: float,
           nonce_store) -> tuple:
-    """POST a signed BreakTask to `endpoint` ('ip:port'); returns (BreakTask|None, error|None)."""
-    body = task.to_json()
+    """POST a signed ArenaEntry to `endpoint` ('ip:port'); returns (ArenaEntry|None, error|None)."""
+    body = entry.to_json()
     headers = bt.http_auth.sign(signer, method="POST", path=PATH, body=body, receiver_ss58=miner_hotkey)
     headers["Content-Type"] = "application/json"
     req = urllib.request.Request(f"http://{endpoint}{PATH}", data=body, headers=headers, method="POST")
@@ -47,16 +47,16 @@ def query(signer, validator_hotkey: str, endpoint: str, miner_hotkey: str, task:
     if caller.hotkey_ss58 != miner_hotkey:
         return None, f"response signed by {caller.hotkey_ss58}, expected {miner_hotkey}"
     try:
-        out = BreakTask.from_json(raw)
+        out = ArenaEntry.from_json(raw)
     except Exception as e:
         return None, f"bad response body: {e}"
-    if out.task_id != task.task_id or out.phase != task.phase:
+    if out.round_id != entry.round_id or out.phase != entry.phase:
         return None, "response does not echo the request"
     return out, None
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server_version = "pob-miner/1"
+    server_version = "pet-miner/1"
 
     def log_message(self, fmt, *args):  # route http.server logs through logging
         log.debug("%s %s", self.address_string(), fmt % args)
@@ -89,12 +89,12 @@ class _Handler(BaseHTTPRequestHandler):
             log.info("blacklisted %s: %s", caller.hotkey_ss58, why)
             return self._send(403, b'{"error":"blacklisted"}')
         try:
-            task = BreakTask.from_json(raw)
+            entry = ArenaEntry.from_json(raw)
         except Exception as e:
             return self._send(400, ('{"error":"bad request: %s"}' % type(e).__name__).encode())
         log.debug("priority %.3f for %s", app.priority(caller.hotkey_ss58), caller.hotkey_ss58)
         try:
-            out = app.forward(task, caller.hotkey_ss58)
+            out = app.forward(entry, caller.hotkey_ss58)
         except Exception as e:
             log.exception("forward failed")
             return self._send(500, ('{"error":"%s"}' % type(e).__name__).encode())
@@ -108,5 +108,5 @@ class MinerServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, host: str, port: int, app):
-        self.app = app  # needs: hotkey, signer, blacklist(hk), priority(hk), forward(task, hk)
+        self.app = app  # needs: hotkey, signer, blacklist(hk), priority(hk), forward(entry, hk)
         super().__init__((host, port), _Handler)

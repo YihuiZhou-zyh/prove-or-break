@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Prove-or-Break miner: serves BreakTask over btauth-signed HTTP.
+"""Pet Arena miner: trains a pet brain and enters it in every round over btauth-signed HTTP.
 
-commit : run the budget-limited search, keep (calls, salt) keyed by task_id, return only the commitment
-reveal : return calls + salt for a task this miner committed to (only after the commit deadline block)
+Training : a background thread runs the honest (1 + lambda) evolution strategy of pet/trainer.py on the
+           Python sim, --train.generations generations per round (its compute budget), always continuing
+           from its current best genome, which is persisted to --genome.out after every cycle.
+commit   : snapshot the current best genome for this round, return only sha256(genome bytes || hotkey || salt)
+reveal   : after the commit deadline block, return genome + skills + salt for that round
+--genome.file serves a fixed brain exported from the web game instead (no training).
 """
 from __future__ import annotations
 
-import hashlib
 import os
 import sys
 import threading
@@ -16,24 +19,36 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import bittensor as bt  # noqa: E402
 
-from pob import engine  # noqa: E402
-from pob.chain import hotkey_ss58  # noqa: E402
-from pob.config import base_parser, make_chain_and_signer, setup_logging  # noqa: E402
-from pob.protocol import BreakTask, commitment_of, new_salt  # noqa: E402
-from pob.transport import MinerServer  # noqa: E402
+from pet import sim  # noqa: E402
+from pet.chain import hotkey_ss58  # noqa: E402
+from pet.config import base_parser, make_chain_and_signer, setup_logging  # noqa: E402
+from pet.protocol import ArenaEntry, check_genome, commitment_of, new_salt  # noqa: E402
+from pet.trainer import Trainer, load_game_export  # noqa: E402
+from pet.transport import MinerServer  # noqa: E402
+
+SUBNET_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def get_args(argv=None):
-    p = base_parser("Prove-or-Break miner")
+    p = base_parser("Pet Arena miner")
     p.add_argument("--axon.ip", dest="axon_ip", default="0.0.0.0", help="Interface the HTTP server binds to.")
     p.add_argument("--axon.port", dest="axon_port", type=int, default=8091, help="Port the HTTP server listens on.")
     p.add_argument("--axon.external_ip", dest="external_ip", default=None,
                    help="Public IP published on chain via serve_axon. If omitted, nothing is published.")
     p.add_argument("--axon.external_port", dest="external_port", type=int, default=None,
                    help="Public port published on chain (default: --axon.port).")
-    p.add_argument("--search.budget", dest="budget", type=int, default=20000,
-                   help="Node budget of the iterative-deepening search per task.")
-    p.add_argument("--search.max_len", dest="max_len", type=int, default=6, help="Max sequence length searched.")
+    p.add_argument("--train.generations", dest="generations", type=int, default=10,
+                   help="Training compute: evolution-strategy generations per round (and once at start-up).")
+    p.add_argument("--train.seed", dest="train_seed", type=int, default=None,
+                   help="Seed of the trainer (default: derived from the hotkey).")
+    p.add_argument("--genome.out", dest="genome_out", default=None,
+                   help="Where the best genome is persisted (default: logs/genome-<wallet.hotkey>.json). "
+                        "Loaded again on restart.")
+    p.add_argument("--genome.file", dest="genome_file", default=None,
+                   help="Serve a fixed brain exported from the web game (JSON array, {genome, skills, name} "
+                        "or the game's saved state); disables training.")
+    p.add_argument("--genome.skills", dest="skills", default="dash,brace,feint",
+                   help="Skills of the pet (comma list) when the genome file / a fresh trainer does not say.")
     p.add_argument("--blacklist.force_validator_permit", dest="force_permit", action="store_true",
                    help="Only answer callers holding a validator permit.")
     p.add_argument("--blacklist.allow_non_registered", dest="allow_unregistered", action="store_true",
@@ -52,9 +67,54 @@ class Miner:
         self.nonce_store = bt.http_auth.InMemoryNonceStore()
         self.by_hotkey = {}
         self.block = 0
-        self.store = {}  # task_id -> {calls, salt, commitment, deadline}
+        self.store = {}  # round_id -> {genome, skills, salt, commitment, deadline}
         self.lock = threading.Lock()
         self.served = 0
+        self.wake = threading.Event()
+        skills = [s for s in args.skills.split(",") if s]
+        self.out_path = args.genome_out or os.path.join(SUBNET_DIR, "logs", f"genome-{args.wallet_hotkey}.json")
+        seed = args.train_seed if args.train_seed is not None else int(sim.hash_str(self.hotkey), 16)
+        self.trainer = None
+        if args.genome_file:
+            g, sk = load_game_export(args.genome_file, skills)
+            ok, why = check_genome(g, sk)
+            if not ok:
+                raise SystemExit(f"--genome.file rejected: {why}")
+            self.genome, self.skills = g, sk
+            self.log.info("serving fixed brain from %s: genome %s skills %s", os.path.basename(args.genome_file),
+                          sim.genome_hash(g), sk)
+        else:
+            if os.path.exists(self.out_path):
+                self.trainer = Trainer.load(self.out_path, seed)
+                self.log.info("resumed trainer from %s: gen %d, ladder target %d, genome %s",
+                              os.path.basename(self.out_path), self.trainer.gen, self.trainer.target,
+                              sim.genome_hash(self.trainer.genome))
+            else:
+                self.trainer = Trainer(None, skills, seed)
+                self.log.info("new trainer (seed %d), genome %s", seed, sim.genome_hash(self.trainer.genome))
+            self.genome, self.skills = list(self.trainer.genome), list(self.trainer.skills)
+
+    # ------------------------------------------------------------- training
+    def train_cycle(self):
+        t0 = time.time()
+        tr = self.trainer
+        for _ in range(self.args.generations):
+            r = tr.step()
+            with self.lock:
+                self.genome = list(tr.genome)
+        tr.save(self.out_path)
+        self.log.info("train: %d generations in %.1fs -> gen %d, fitness %.1f, ladder target %s (%s), sigma %.3f, genome %s",
+                      self.args.generations, time.time() - t0, tr.gen, tr.fitness, tr.target,
+                      sim.BOTS[tr.target]["id"], tr.sigma, sim.genome_hash(tr.genome))
+
+    def train_loop(self, stop: threading.Event):
+        while not stop.is_set():
+            try:
+                self.train_cycle()
+            except Exception as e:
+                self.log.exception("training failed: %s", e)
+            self.wake.wait()  # next cycle after the next round's commit
+            self.wake.clear()
 
     # ------------------------------------------------------------- chain sync
     def sync(self):
@@ -67,7 +127,7 @@ class Miner:
         while not stop.wait(self.args.sync_seconds):
             try:
                 self.sync()
-                self.log.info("sync: block %d, %d neurons, %d tasks stored, %d requests served",
+                self.log.info("sync: block %d, %d neurons, %d rounds entered, %d requests served",
                               self.block, len(self.by_hotkey), len(self.store), self.served)
             except Exception as e:
                 self.log.warning("sync failed: %s", e)
@@ -87,62 +147,55 @@ class Miner:
         n = self.by_hotkey.get(caller)
         return n.stake if n else 0.0
 
-    def forward(self, task: BreakTask, caller: str) -> BreakTask:
-        out = task.request_only()
+    def forward(self, entry: ArenaEntry, caller: str) -> ArenaEntry:
+        out = entry.request_only()
         self.served += 1
-        if task.phase == "commit":
+        if entry.phase == "commit":
             with self.lock:
-                rec = self.store.get(task.task_id)
-            if rec is None:
-                try:
-                    inst = engine.make_task(task.task_key, task.variant)
-                except ValueError as e:
-                    self.log.warning("commit %s: unknown task (%s)", task.task_id, e)
-                    return out
-                seed = int.from_bytes(hashlib.sha256((task.task_id + self.hotkey).encode()).digest()[:4], "big")
-                t0 = time.time()
-                r = engine.search(inst, self.args.budget, engine.rng(seed), self.args.max_len)
-                if not r["seq"]:
-                    self.log.info("commit %s: no break found (%d nodes, %.3fs)", task.task_id, r["nodes"], time.time() - t0)
-                    return out
-                salt = new_salt()
-                rec = {"calls": r["seq"], "salt": salt, "deadline": task.deadline,
-                       "commitment": commitment_of(task.task_id, r["seq"], self.hotkey, salt)}
-                with self.lock:
-                    rec = self.store.setdefault(task.task_id, rec)
-                    if len(self.store) > 2000:
-                        for k in list(self.store)[:1000]:
-                            self.store.pop(k, None)
-                self.log.info("commit %s: found %s (score %.3f, %d nodes) -> commitment %s… for %s",
-                              task.task_id, rec["calls"], r["score"], r["nodes"], rec["commitment"][:16], caller[:8])
+                rec = self.store.get(entry.round_id)
+                if rec is None:
+                    g, sk, salt = list(self.genome), list(self.skills), new_salt()
+                    rec = {"genome": g, "skills": sk, "salt": salt, "deadline": entry.deadline,
+                           "commitment": commitment_of(g, sk, self.hotkey, salt)}
+                    self.store[entry.round_id] = rec
+                    while len(self.store) > 64:
+                        self.store.pop(next(iter(self.store)))
+                    fresh = True
+                else:
+                    fresh = False
+            if fresh:
+                self.log.info("commit %s: genome %s skills %s -> commitment %s… (to %s)", entry.round_id,
+                              sim.genome_hash(rec["genome"]), rec["skills"], rec["commitment"][:16], caller[:8])
+                if self.trainer is not None:
+                    self.wake.set()  # keep improving for the next round
             out.commitment = rec["commitment"]
             return out
-        # reveal
         with self.lock:
-            rec = self.store.get(task.task_id)
+            rec = self.store.get(entry.round_id)
         if rec is None:
-            self.log.info("reveal %s: nothing committed", task.task_id)
+            self.log.info("reveal %s: nothing committed", entry.round_id)
             return out
-        if self.block and self.block < rec["deadline"]:
+        if self.block < rec["deadline"]:
             try:
                 self.block = self.chain.block()
             except Exception:
                 pass
             if self.block < rec["deadline"]:
-                self.log.warning("reveal %s refused: block %d < commit deadline %d", task.task_id, self.block, rec["deadline"])
+                self.log.warning("reveal %s refused: block %d < commit deadline %d", entry.round_id, self.block, rec["deadline"])
                 return out
-        out.calls, out.salt, out.commitment = rec["calls"], rec["salt"], rec["commitment"]
-        self.log.info("reveal %s: %s to %s", task.task_id, rec["calls"], caller[:8])
+        out.genome, out.skills, out.salt, out.commitment = rec["genome"], rec["skills"], rec["salt"], rec["commitment"]
+        self.log.info("reveal %s: genome %s to %s", entry.round_id, sim.genome_hash(rec["genome"]), caller[:8])
         return out
 
 
 def main(argv=None):
     args = get_args(argv)
-    log = setup_logging(args.debug, "pob.miner")
+    log = setup_logging(args.debug, "pet.miner")
     chain, signer = make_chain_and_signer(args)
     miner = Miner(args, chain, signer, log)
-    log.info("miner hotkey %s, netuid %d, network %s, search budget %d",
-             miner.hotkey, args.netuid, "mock" if args.mock else (args.chain_endpoint or args.network), args.budget)
+    log.info("miner hotkey %s, netuid %d, network %s, sim %s, training budget %s generations/round",
+             miner.hotkey, args.netuid, "mock" if args.mock else (args.chain_endpoint or args.network),
+             sim.SIM_VERSION_VERIFIED, "fixed brain" if args.genome_file else args.generations)
     neurons = miner.sync()
     me = miner.by_hotkey.get(miner.hotkey)
     if me is None:
@@ -153,25 +206,28 @@ def main(argv=None):
     if args.external_ip:
         port = args.external_port or args.axon_port
         if me.axon == f"{args.external_ip}:{port}":
-            log.info("axon %s already published on chain", me.axon)
+            log.info("axon already published on chain")
         else:
             try:
                 res = chain.serve_axon(signer, args.netuid, args.external_ip, port)
-                log.info("serve_axon %s:%d -> %s", args.external_ip, port, res)
+                log.info("serve_axon port %d -> %s", port, res)
             except Exception as e:
                 log.error("serve_axon failed: %s", e)
     else:
-        log.warning("no --axon.external_ip: endpoint not published on chain (on-chain axon is %s)", me.axon)
+        log.warning("no --axon.external_ip: endpoint not published on chain")
     server = MinerServer(args.axon_ip, args.axon_port, miner)
     stop = threading.Event()
     threading.Thread(target=miner.sync_loop, args=(stop,), daemon=True).start()
-    log.info("serving BreakTask on http://%s:%d/break", args.axon_ip, args.axon_port)
+    if miner.trainer is not None:
+        threading.Thread(target=miner.train_loop, args=(stop,), daemon=True).start()
+    log.info("serving ArenaEntry on port %d path /arena", args.axon_port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         log.info("shutting down")
     finally:
         stop.set()
+        miner.wake.set()
         server.server_close()
     return 0
 
