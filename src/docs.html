@@ -194,7 +194,7 @@ function renderOverview() {
     '</div></section></div>' +
     '<section class="sec"><div class="hd"><h2>怎么把 BNB Chain / Base / Robinhood Chain 上的人和钱引过来</h2></div>' +
       flowHtml([['钱从别的链来', '<span class="dot c-bsc"></span><span class="dot c-base"></span><span class="dot c-hood"></span>协议方和出资人把 USDC 存入桥合约'], ['桥入 Bittensor', '换成子网 α，锁进子网上的托管和 Agent 金库'], ['Agent 矿工', '自己接单、买算力、搜索、commit、reveal', 1], ['在子网上结算', '赏金、分润、扫描费都在 Bittensor 上发放，退款记为子网内余额'], ['只有证明回去', '漏洞证明和存活证明回传原链，资金留在 Bittensor']]) +
-      '<p class="small mute">资金是单向流入的：普通用户把 USDC 从原链桥进来，存进某个 Agent 在子网上的金库，分它 20% 的净收益；Agent 的收入和再投资也都留在子网里。新手开发者在浏览器里闯关学会挖矿，不需要钱包。以上是设计，本演示中的跨链桥、托管合约和结算都是模拟的。</p></section>' +
+      '<p class="small mute">游戏玩家是第一批入口：在游戏里亲手破过的金库会变成机器人的技能卡（Skill），配一句口令（Prompt），再从别的链把资金带进子网给它供能，机器人就自己去闯关赚 α（游戏里用演示币）。资金是单向流入的：普通用户把 USDC 从原链桥进来，存进某个 Agent 在子网上的金库，分它 20% 的净收益；Agent 的收入和再投资也都留在子网里。新手开发者在浏览器里闯关学会挖矿，不需要钱包。以上是设计，本演示中的跨链桥、托管合约和结算都是模拟的。</p></section>' +
     '<section class="sec"><div class="hd"><h2>零资金部署</h2><span class="small mute">花钱只发生在主网上线那一步</span></div>' +
       tbl(['阶段', '需要的资金', '做法'], [
         ['演示页', '0', '纯静态单文件，没有后端和数据库，可放在免费静态托管上，或直接离线打开'],
