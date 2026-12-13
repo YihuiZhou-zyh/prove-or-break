@@ -6,13 +6,19 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createAudio } from './audio.js';
 import { createMeta } from './meta.js';
-import { Pet, Egg, makeLook, colorOf, PET_COLORS } from './pets.js';
+import { Pet as PlainPet, Egg, makeLook, colorOf, PET_COLORS } from './pets.js';
+import { FurPet } from './furpet.js';
 import { createFX } from './fx.js';
 import { buildStage } from './stage.js';
 import { createUI } from './ui.js';
 
 const P = window.PetSim;
 const Q = new URLSearchParams(location.search);
+// Pets are furry 3D models by default. The light, smooth model is the fallback: with ?plain=1, in the
+// software-rendered autotest (fur is too slow there), or if the furry model fails to build on this device.
+let FUR = Q.get('plain') !== '1' && (!Q.has('autotest') || Q.get('fur') === '1');
+try { FurPet.setDefaultQuality('mid'); } catch (e) { FUR = false; } // two pets on screen: stay smooth on laptops
+class Pet { constructor(look, r) { if (FUR) { try { return new FurPet(look, r); } catch (e) { FUR = false; console.warn('fur pet unavailable, using the plain model', e); } } return new PlainPet(look, r); } }
 const AUTOTEST_AGENT = Q.get('autotest') === 'agent';
 const AUTOTEST = Q.get('autotest') === '1' || AUTOTEST_AGENT;
 const SHOT = Q.get('shot');

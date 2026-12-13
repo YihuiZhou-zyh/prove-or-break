@@ -133,7 +133,7 @@ function mount(root, opts) {
       for (let i = 0; i < steps; i++) pet.update(1 / 60, { speed: 0, act: 'idle', mood, edge: 0 });
       if (!s.active) {
         // freeze at a representative pose moment
-        if (s.pose === 'hop' || s.pose === 'cheer' || s.pose === 'train') { pet.jumpY = s.pose === 'train' ? 0.12 : 0.35; pet.jumpV = 0.01; }
+        if (s.pose === 'hop' || s.pose === 'cheer' || s.pose === 'train') { pet.jumpY = s.pose === 'train' ? 0.08 : 0.18; pet.jumpV = 0.01; }
         pet.poseT = ph * 1.4;
         for (let i = 0; i < 20; i++) { pet.update(1 / 60, { speed: 0, act: 'idle', mood, edge: 0 }); pet.sq *= 0.5; pet.sqv *= 0.3; }
         pet.sq = pet.jumpY > 0 ? 0.03 : 0; pet.sqv = 0; pet.update(1 / 60, { speed: 0, act: 'idle', mood, edge: 0 });
@@ -151,12 +151,13 @@ function mount(root, opts) {
     const aspect = s.w / s.h;
     camera.aspect = aspect;
     const pitch = s.pitch * Math.PI / 180;
-    const fitH = 2.4, fitW = 2.5;
+    const jumpy = s.pose === 'hop' || s.pose === 'cheer' || s.pose === 'train' || s.expr === 'dizzy';
+    const fitH = jumpy ? 2.75 : 2.4, fitW = 2.5;
     const fov = camera.fov * Math.PI / 180;
     const distH = (fitH / 2) / Math.tan(fov / 2);
     const distW = (fitW / 2) / (Math.tan(fov / 2) * aspect);
     const dist = Math.max(distH, distW) + 1.2;
-    const cy = 1.0;
+    const cy = jumpy ? 1.12 : 1.0;
     camera.position.set(0, cy + Math.sin(pitch) * dist, Math.cos(pitch) * dist);
     camera.lookAt(0, cy - 0.02, 0);
     camera.updateProjectionMatrix();

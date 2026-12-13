@@ -760,7 +760,7 @@ void main() {
     float aa = min(px * 1.2, 0.35) + 0.03;
     float sharp = smoothstep(rad + aa, rad - aa, S.g) * step(0.001, sh) * smoothstep(0.0, 0.2, rad);
     float cov = 0.8 * pow(max(0.0, 1.0 - h), 1.7);
-    lod = smoothstep(0.12, 0.7, px);
+    lod = smoothstep(0.3, 0.95, px);
     alpha = mix(sharp, cov, lod);
     if (alpha < max(uAlphaCut, uDither * ign(gl_FragCoord.xy + h * 97.0))) discard;
     strandId = S.b * 0.75 + cl.z * 0.25;
