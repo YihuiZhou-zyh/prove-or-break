@@ -45,3 +45,35 @@ export function createHUD(root: HTMLElement, handlers: {
   showResult(r: {win: boolean, score, timeSec, breaks, best, rank: string}): void  // restart button + links
 }
 Links on title/result: `../docs/` (机制说明) and `../` (首页). UI text is Simplified Chinese.
+
+---
+
+# Addendum: meta layer (wallet, on-chain ledger, agent) - ONE game, everything inside the 3D game
+
+## Owner: meta agent -> meta.js, meta.css.  Gameplay agent wires the calls below into game.js / index.html.
+index.html adds: `<link rel="stylesheet" href="meta.css">`, `<div id="meta-root"></div>` (above the HUD layer), and game.js does
+`import { createMeta } from './meta.js'; const meta = createMeta(document.getElementById('meta-root'), { audio });`
+
+## meta.js
+export function createMeta(root: HTMLElement, deps: { audio }): {
+  // --- on-chain ledger: EVERY player/agent action is a (simulated) transaction
+  record(type: string, detail?: string): { hash: string, block: number }
+    // types the game sends: 'enter' (run started), 'strike' (rune cast accepted), 'misfire' (rune cast rejected),
+    // 'break' (shield broken), 'kill' (boss phase defeated), 'finish' (run ended), plus meta's own: 'topup', 'withdraw', 'agent', 'reward'
+  // --- wallet (pbUSD, demo coins, persisted in localStorage inside try/catch)
+  readonly balance: number
+  // --- agent (the player's AI robot = a Bittensor miner agent)
+  readonly agent: { prompt: 'steady' | 'fast', skills: string[] }   // skills = boss keys the player has beaten by hand
+  learnSkill(bossKey: string): void                                  // game calls when the PLAYER (not the agent) breaks that boss's shield
+  canAgentRun(): { ok: boolean, why?: string }                       // needs >= AGENT_COST pbUSD and at least one skill
+  startAgentRun(): boolean                                           // debits AGENT_COST, records 'agent'; false if not allowed
+  // --- settlement: validators replay the run's rune sequences with the real engine, then the reward is paid
+  settleRun(run: { win: boolean, score: number, byAgent: boolean,
+                   breaks: Array<{ key: string, variant: number, seq: string[] }> }): Promise<{ reward: number, passed: number, total: number }>
+    // shows its own short overlay (3 validators replaying, ticks, reward), credits the wallet, records 'reward'; resolves when dismissed/finished (<= ~4s)
+  // --- UI entry points (meta renders its own always-visible compact bar: wallet chip, agent chip, latest tx ticker)
+  setMode(mode: 'title' | 'play' | 'cinematic' | 'result'): void     // bar is full on title/result, compact during play, hidden in cinematics
+  onRequestAgentRun(cb: () => void): void                            // user pressed "机器人代打" in meta's UI; game should start an agent-driven run
+  isPanelOpen(): boolean                                             // game must ignore gameplay input and pause while a meta panel is open
+}
+Constants exported: AGENT_COST.

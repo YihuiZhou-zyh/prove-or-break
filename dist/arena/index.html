@@ -12,6 +12,7 @@
   #nogl a { color: #e8b04a; }
 </style>
 <link rel="stylesheet" href="hud.css">
+<link rel="stylesheet" href="meta.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -20,6 +21,7 @@
 <canvas id="game" tabindex="0"></canvas>
 <div id="lowhp" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(200,24,8,0.75) 100%);"></div>
 <div id="hud-root"></div>
+<div id="meta-root"></div>
 <div id="nogl"><div>你的浏览器不支持 WebGL，无法运行 3D 竞技场。</div><div>Your browser does not support WebGL.</div><a href="../">返回首页 / Back</a></div>
 <script>
   (function () {
@@ -27,8 +29,8 @@
     try { var c = document.createElement('canvas'); ok = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { ok = false; }
     window.__noGL = !ok;
     if (!ok) { document.getElementById('nogl').style.display = 'flex'; document.getElementById('game').style.display = 'none'; }
-    window.addEventListener('error', function (e) { document.title = 'ERR: ' + (e.message || e) + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || ''); });
-    window.addEventListener('unhandledrejection', function (e) { document.title = 'ERR(promise): ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason); });
+    window.addEventListener('error', function (e) { window.__err = document.title = 'ERR: ' + (e.message || e) + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || ''); });
+    window.addEventListener('unhandledrejection', function (e) { window.__err = document.title = 'ERR(promise): ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason); });
   })();
 </script>
 <script src="engine.js"></script>

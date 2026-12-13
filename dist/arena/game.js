@@ -6,9 +6,15 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createAudio } from './audio.js';
 import { createHUD } from './hud.js';
+import { createMeta } from './meta.js';
 import { BOSSES, makeBossTask, castRune } from './tasks.js';
+import { buildHumanoid, poseLoco, animatePlayer } from './g_rig.js';
 
-const AUTOTEST = /[?&]autotest=1/.test(location.search);
+const AUTOTEST = /[?&]autotest=(1|boss)/.test(location.search);
+const AUTO_BOSS = /[?&]autotest=boss/.test(location.search);
+let agentRun = false; // true while the player's robot plays the run
+const botOn = () => AUTOTEST || agentRun;
+const POSE = +((location.search.match(/[?&]pose=(\d)/) || [])[1] || 0); // debug framing of the player model: 1 idle, 2 run, 3 combo, 4 heavy, 5 dodge
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -28,7 +34,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !AUTOTEST;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
@@ -150,49 +156,6 @@ function updateParticles(dt) {
 // ---------------------------------------------------------------- characters (procedural humanoids)
 const capGeoCache = new Map();
 const capGeo = (r, l) => { const k = r + ':' + l; if (!capGeoCache.has(k)) capGeoCache.set(k, new THREE.CapsuleGeometry(r, l, 4, 10)); return capGeoCache.get(k); };
-function makeHumanoid(o) {
-  const bodyMat = new THREE.MeshStandardMaterial({ color: o.body, roughness: o.rough ?? 0.45, metalness: o.metal ?? 0.55, emissive: new THREE.Color(0), emissiveIntensity: 1 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x050505, emissive: new THREE.Color(o.accent), emissiveIntensity: o.accentK ?? 2.2, roughness: 0.3 });
-  const b = o.bulk || 1;
-  const mesh = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
-  const hips = new THREE.Group(); hips.position.y = 0.95; body.add(hips);
-  const spine = new THREE.Group(); hips.add(spine);
-  mesh(capGeo(0.24 * b, 0.4), bodyMat, 0, 0.4, 0, spine).scale.set(1, 1, 0.75);
-  mesh(new THREE.BoxGeometry(0.42 * b, 0.2, 0.28 * b), bodyMat, 0, 0.02, 0, hips);
-  mesh(new THREE.BoxGeometry(0.12 * b, 0.12, 0.04), accentMat, 0, 0.5, 0.19 * b, spine);
-  const head = new THREE.Group(); head.position.y = 0.88 + (b - 1) * 0.1; spine.add(head);
-  if (o.boxHead) mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), bodyMat, 0, 0.06, 0, head); else mesh(new THREE.SphereGeometry(0.17, 14, 10), bodyMat, 0, 0.06, 0, head);
-  mesh(new THREE.BoxGeometry(o.boxHead ? 0.22 : 0.24, 0.045, 0.05), accentMat, 0, 0.08, o.boxHead ? 0.15 : 0.145, head);
-  if (o.horns) { for (const s of [-1, 1]) { const h = mesh(new THREE.ConeGeometry(0.06, 0.4, 6), accentMat, s * 0.14, 0.28, -0.02, head); h.rotation.z = -s * 0.5; } }
-  const limb = (x, y, parent, r, l, off) => { const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); mesh(capGeo(r, l), bodyMat, 0, off, 0, g); return g; };
-  const armL = limb(0.36 * b, 0.68, spine, 0.075 * b, 0.42, -0.3), armR = limb(-0.36 * b, 0.68, spine, 0.075 * b, 0.42, -0.3);
-  if (b > 1.15) for (const a of [armL, armR]) { const p = mesh(new THREE.BoxGeometry(0.34 * b, 0.16 * b, 0.34 * b), bodyMat, 0, 0.04, 0, a); p.rotation.z = 0.2; mesh(new THREE.BoxGeometry(0.08, 0.06, 0.36 * b), accentMat, 0, 0.13 * b, 0, a); }
-  const legL = limb(0.13 * b, 0, hips, 0.09 * b, 0.52, -0.42), legR = limb(-0.13 * b, 0, hips, 0.09 * b, 0.52, -0.42);
-  for (const l of [legL, legR]) mesh(new THREE.BoxGeometry(0.14 * b, 0.08, 0.26 * b), bodyMat, 0, -0.9, 0.05, l);
-  const hand = new THREE.Group(); hand.position.y = -0.62; armR.add(hand);
-  const tip = new THREE.Object3D(), base = new THREE.Object3D(); hand.add(tip); hand.add(base);
-  if (o.weapon === 'blade' || o.weapon === 'spear') {
-    const len = o.weapon === 'blade' ? 1.15 : 1.5;
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, emissive: new THREE.Color(o.weaponColor), emissiveIntensity: o.weaponK ?? 2.4, roughness: 0.2, metalness: 0.9 });
-    mesh(new THREE.BoxGeometry(0.06, 0.08, 0.3), bodyMat, 0, -0.02, 0, hand);
-    const bl = mesh(new THREE.BoxGeometry(0.035, len, o.weapon === 'blade' ? 0.11 : 0.05), bladeMat, 0, -0.05 - len / 2, 0, hand);
-    if (o.weapon === 'spear') mesh(new THREE.ConeGeometry(0.08, 0.32, 4), bladeMat, 0, -0.05 - len - 0.14, 0, hand).rotation.x = Math.PI;
-    tip.position.y = -0.05 - len; base.position.y = -0.2; bl.castShadow = true;
-  } else { tip.position.y = -0.1; base.position.y = 0; mesh(new THREE.SphereGeometry(0.12 * b, 10, 8), bodyMat, 0, 0, 0, hand); const h2 = new THREE.Group(); h2.position.y = -0.62; armL.add(h2); mesh(new THREE.SphereGeometry(0.12 * b, 10, 8), bodyMat, 0, 0, 0, h2); }
-  root.scale.setScalar(o.scale || 1);
-  root.traverse((m) => { if (m.isMesh) m.castShadow = true; });
-  return { root, body, hips, spine, head, armL, armR, legL, legR, tip, base, bodyMat, accentMat, flash: 0 };
-}
-function poseLoco(h, ph, amt, t) {
-  const s = Math.sin(ph);
-  h.legL.rotation.set(s * 0.95 * amt, 0, 0); h.legR.rotation.set(-s * 0.95 * amt, 0, 0);
-  h.armL.rotation.set(-s * 0.7 * amt, 0, 0.12); h.armR.rotation.set(s * 0.7 * amt - 0.25, 0, -0.12);
-  h.body.position.y = Math.abs(Math.cos(ph)) * 0.07 * amt + Math.sin(t * 2.2) * 0.012 * (1 - amt);
-  h.spine.rotation.set(0.22 * amt + Math.sin(t * 2.2) * 0.02, -s * 0.15 * amt, 0);
-  h.hips.rotation.set(0, s * 0.12 * amt, 0); h.head.rotation.set(-0.15 * amt, 0, 0);
-  h.body.rotation.set(0, 0, 0); h.body.scale.z = 1;
-}
 function setFlash(h, k) { h.flash = Math.max(h.flash, k); }
 function updateFlash(h, dt) {
   if (h.flash <= 0) return; h.flash = Math.max(0, h.flash - dt * 6);
@@ -223,8 +186,8 @@ function updateTrail(h, dt) {
     const j = i * 6, f = (1 - i / (TRN - 1)) * trailK;
     trPos[j] = trTip[i * 3]; trPos[j + 1] = trTip[i * 3 + 1]; trPos[j + 2] = trTip[i * 3 + 2];
     trPos[j + 3] = trBase[i * 3]; trPos[j + 4] = trBase[i * 3 + 1]; trPos[j + 5] = trBase[i * 3 + 2];
-    trCol[j] = tmpC.r * f * 2.2; trCol[j + 1] = tmpC.g * f * 2.2; trCol[j + 2] = tmpC.b * f * 2.2;
-    trCol[j + 3] = tmpC.r * f * 0.3; trCol[j + 4] = tmpC.g * f * 0.3; trCol[j + 5] = tmpC.b * f * 0.3;
+    trCol[j] = tmpC.r * f * 1.0; trCol[j + 1] = tmpC.g * f * 1.0; trCol[j + 2] = tmpC.b * f * 1.0;
+    trCol[j + 3] = tmpC.r * f * 0.12; trCol[j + 4] = tmpC.g * f * 0.12; trCol[j + 5] = tmpC.b * f * 0.12;
   }
   trGeo.attributes.position.needsUpdate = true; trGeo.attributes.color.needsUpdate = true;
 }
@@ -403,9 +366,14 @@ const handlers = {
   onToggleMute: () => audio.setMuted(!audio.muted), onRune: (id) => tryRune(id),
 };
 const hud = createHUD(document.getElementById('hud-root'), handlers);
+const meta = createMeta(document.getElementById('meta-root'), { audio });
+const panelOpen = () => { try { return !!meta.isPanelOpen(); } catch (e) { return false; } };
+function rec(type, detail) { try { meta.record(type, detail); } catch (e) { /* ignore */ } }
+function obj(t) { hud.setObjective(agentRun ? '🤖 机器人代打中' + (t ? ' · ' + t : '') : t); }
+meta.onRequestAgentRun(() => { if (flow === 'title' || flow === 'result') startRun(true); });
 
 // ---------------------------------------------------------------- game state
-const player = { h: makeHumanoid({ body: 0x292929, accent: COL.jade, weapon: 'blade', weaponColor: COL.jade, weaponK: 2.6, scale: 1 }), pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: Math.PI, hp: 100, hpMax: 100, st: 100, stMax: 100, stDelay: 0, state: 'move', t: 0, combo: 0, queued: null, hitDone: false, inv: 0, ph: 0, speed: 0, hurtT: 0, lastStep: 0, ghostT: 0, dead: false, deadT: 0 };
+const player = { h: buildHumanoid({ armor: 0x262626, trim: 0x3a3a3a, accent: COL.jade, weapon: 'sword', weaponColor: 0xffffff, helm: 'visor', cape: true, lime: true, rim: 0x8a8a8a, scale: 1 }), pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: Math.PI, hp: 100, hpMax: 100, st: 100, stMax: 100, stDelay: 0, state: 'move', t: 0, combo: 0, queued: null, hitDone: false, inv: 0, ph: 0, speed: 0, hurtT: 0, lastStep: 0, ghostT: 0, dead: false, deadT: 0 };
 scene.add(player.h.root);
 const LIGHT = [
   { dur: 0.38, hit: 0.15, dmg: 16, range: 2.8, arc: 2.0, lunge: 6, kind: 'R' },
@@ -428,13 +396,13 @@ const wait = (s) => new Promise((res) => timers.push({ t: s, res }));
 
 function spawnGrunt(x, z, slow) { const g = makeGrunt(x, z); g.slow = !!slow; enemies.push(g); burst(x, 1, z, 30, 6, COL.vermilion, 0.7, 0.25, 2, -2); return g; }
 function makeGrunt(x, z) {
-  const h = makeHumanoid({ body: 0x3a3a3a, accent: COL.vermilion, weapon: 'spear', weaponColor: COL.vermilion, weaponK: 1.8, boxHead: true, scale: 1.08, rough: 0.8, metal: 0.2 });
+  const h = buildHumanoid({ armor: 0x3a3a3a, trim: 0x262626, accent: COL.vermilion, accentK: 2.2, weapon: 'spear', helm: 'box', bulk: 1.12, scale: 1.08, rough: 0.8, metal: 0.2, rim: 0x5a5a5a });
   h.root.position.set(x, 0, z); scene.add(h.root);
   return { kind: 'grunt', h, pos: h.root.position, vel: new THREE.Vector3(), yaw: 0, hp: 60, hpMax: 60, radius: 0.55, state: 'spawn', t: 0, ph: Math.random() * 6, cd: 1 + Math.random(), hitDone: false, ind: null, hurt: 0, alive: true, deadT: 0 };
 }
 const BOSS_COL = [0xd15168, 0xf56868, 0xff4466];
 function makeBoss() {
-  const h = makeHumanoid({ body: 0x111111, accent: BOSS_COL[0], weapon: 'none', bulk: 1.6, horns: true, scale: 4.4, rough: 0.35, metal: 0.7, accentK: 3 });
+  const h = buildHumanoid({ armor: 0x111111, trim: 0x262626, accent: BOSS_COL[0], weapon: 'none', bulk: 1.6, helm: 'horned', scale: 4.4, rough: 0.35, metal: 0.7, accentK: 3, rim: 0x5a5a5a });
   h.root.position.set(0, -12, -9); scene.add(h.root);
   const coreM = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.4, 1.7) })); coreM.position.set(0, 0.45, 0.26); coreM.visible = false; h.spine.add(coreM);
   const coreHalo = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 0.6, 0.7), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); coreM.add(coreHalo); h.core = coreM;
@@ -450,7 +418,7 @@ function resetWorld() {
   player.pos.set(0, 0, 17); player.vel.set(0, 0, 0); player.h.root.position.copy(player.pos); player.h.root.rotation.set(0, Math.PI, 0);
   camYaw = Math.PI; camPitch = 0.28;
   timeScale = 1; slowT = 0; hitstop = 0; shake = 0; timers.length = 0; cine = null;
-  G = { start: 0, timeSec: 0, dmgTaken: 0, hints: 0, breaks: 0, hitScore: 0, combo: 0, comboT: 0, phase: 0, task: null, solution: null, seq: [], runeCd: 0, lastProgress: 0, hintFor: -1, hint: null, sentToastFor: -1, shieldTip: false, rewind: 0, crack: 0, waveStage: 0, hintDelay: 5 };
+  G = { start: 0, timeSec: 0, dmgTaken: 0, hints: 0, breaks: 0, hitScore: 0, combo: 0, comboT: 0, phase: 0, task: null, solution: null, seq: [], runeCd: 0, lastProgress: 0, hintFor: -1, hint: null, sentToastFor: -1, shieldTip: false, rewind: 0, crack: 0, waveStage: 0, hintDelay: 5, breakRuns: [] };
 }
 
 // ---------------------------------------------------------------- input
@@ -460,6 +428,8 @@ let mouseDX = 0, mouseDY = 0;
 let camYaw = Math.PI, camPitch = 0.28;
 const playing = () => flow === 'wave' || flow === 'waveDone' || flow === 'boss' || flow === 'vuln' || flow === 'breaking' || flow === 'phaseDown' || flow === 'finisher';
 addEventListener('keydown', (e) => {
+  if (panelOpen()) return;
+  if (agentRun && e.code === 'Escape' && flow !== 'result' && flow !== 'title') { stopAgent(); return; }
   if (e.repeat && !/Arrow|Key[QE]/.test(e.code)) return;
   keys.add(e.code); pressed.add(e.code);
   if (flow === 'title' && (e.code === 'Enter' || e.code === 'NumpadEnter')) startRun();
@@ -470,38 +440,41 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-const uiTarget = (t) => t && t.closest && t.closest('button, a, input, select, [data-ui]');
+const uiTarget = (t) => t && t.closest && t.closest('button, a, input, select, [data-ui], #meta-root');
 addEventListener('mousedown', (e) => {
-  if (uiTarget(e.target) || paused) return;
+  if (uiTarget(e.target) || paused || panelOpen() || agentRun) return;
   if (flow === 'title') return;
   if (playing() && document.pointerLockElement !== canvas && e.target === canvas) { lockPointer(); }
   if (e.button === 0) pressed.add('Mouse0'); if (e.button === 2) pressed.add('Mouse2');
 });
 addEventListener('contextmenu', (e) => { if (!uiTarget(e.target)) e.preventDefault(); });
 addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouseDX += e.movementX; mouseDY += e.movementY; } });
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && playing() && !paused) pause(); });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && playing() && !paused && !agentRun && !panelOpen()) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && (playing() || flow === 'intro' || flow === 'bossIntro') && !paused) pause(); });
-function lockPointer() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ } }
+function lockPointer() { if (agentRun || panelOpen() || POSE) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ } }
 function pause() { if (paused) return; paused = true; keys.clear(); hud.showPause(); if (document.pointerLockElement) document.exitPointerLock(); }
 function resume() { if (!paused) return; paused = false; hud.hideOverlays(); last = performance.now(); lockPointer(); }
 
 // ---------------------------------------------------------------- flow
 function best() { try { return +localStorage.getItem('breaker.best') || 0; } catch (e) { return 0; } }
-async function startRun() {
-  const tok = ++runToken; paused = false;
+function stopAgent() { if (!agentRun) return; hud.toast('机器人已停止', 'info'); endRun(false); }
+async function startRun(byAgent) {
+  const tok = ++runToken; paused = false; agentRun = !!byAgent; agentT = 0;
   audio.unlock(); audio.sfx('uiSelect'); hud.hideOverlays();
-  resetWorld(); G.start = gameTime; flow = 'intro';
+  resetWorld(); G.start = gameTime; flow = 'intro'; rec('enter', agentRun ? '机器人' : '玩家');
   hud.setPlayer({ hp: player.hp, hpMax: player.hpMax, stamina: player.st, staminaMax: player.stMax }); hud.setBoss(null); hud.setRunes(null); hud.setScore(0); hud.setCombo(0);
-  audio.music('combat'); hud.letterbox(true); hud.setObjective('');
+  audio.music('combat'); hud.letterbox(true); obj('');
   cine = { t: 0, dur: 3.6, fn: introCine };
   await wait(AUTOTEST ? 0.5 : 3.6); if (tok !== runToken) return;
   cine = null; hud.letterbox(false); flow = 'wave';
   if (!AUTOTEST) lockPointer();
+  if (AUTO_BOSS) { flow = 'waveDone'; startBossPhase(0); return; }
   spawnGrunt(0, 7, true); G.waveStage = 1;
-  hud.setObjective('击败哨兵');
+  obj('击败哨兵');
 }
 async function startBossPhase(i) {
-  const tok = runToken; flow = 'bossIntro'; G.phase = i; const B = BOSSES[i];
+  const tok = runToken;
+  if (agentRun && !(meta.agent.skills || []).includes(BOSSES[i].key)) { hud.toast('机器人还没学会：' + BOSSES[i].name, 'info'); endRun(false); return; } flow = 'bossIntro'; G.phase = i; const B = BOSSES[i];
   if (!boss) { boss = makeBoss(); }
   Object.assign(boss, { phase: i, hp: boss.hpMax, shielded: true, state: i === 0 ? 'rise' : 'idle', t: 0, cd: 1.6, atk: null, stagger: 0, alive: true });
   const col = BOSS_COL[i]; boss.h.accentMat.emissive.setHex(col); shieldMat.uniforms.uColor.value.setHex([0x4257f5, 0x2f46f4, 0x5a6cff][i]);
@@ -514,7 +487,7 @@ async function startBossPhase(i) {
   await Promise.all([AUTOTEST ? null : intro, wait(AUTOTEST ? 0.6 : 3.0)]); if (tok !== runToken) return;
   cine = null; hud.letterbox(false); flow = 'boss'; boss.state = 'idle'; boss.pos.y = 0; G.lastProgress = gameTime;
   pushBoss(); pushRunes();
-  hud.setObjective('击破符印');
+  obj('击破符印');
 }
 function runeActions() { return BOSSES[G.phase].runes.map((r, i) => ({ id: r.id, key: String(i + 1), label: r.label, icon: r.icon })); }
 function labelOf(id) { const r = BOSSES[G.phase].runes.find((q) => q.id === id); return r ? r.label : id; }
@@ -530,6 +503,7 @@ function tryRune(id, sig) {
   const r = castRune(G.task, G.seq, id);
   const cy = boss.pos.y + 4;
   if (!r.ok) {
+    rec('misfire', labelOf(id));
     audio.sfx('runeFail'); hurtPlayer(6, null, true);
     hud.toast('✕ ' + String(r.note || '回滚').slice(0, 20), 'bad');
     const fx = sig ? sig.x : boss.pos.x, fz = sig ? sig.z : boss.pos.z;
@@ -539,7 +513,7 @@ function tryRune(id, sig) {
     shieldMat.uniforms.uPulse.value = 0.6; shake = Math.max(shake, 0.3);
     return;
   }
-  G.seq.push(id); G.lastProgress = gameTime; G.hint = null;
+  G.seq.push(id); G.lastProgress = gameTime; G.hint = null; rec('strike', labelOf(id));
   audio.sfx('rune', { pitch: 1 + G.seq.length * 0.08 });
   if (sig) { sig.locked = true; sig.ping = 1; burst(sig.x, 1.6, sig.z, 30, 6, COL.jade, 0.6, 0.22, 2.5, 0, 0.5); }
   const ring = glyphRings[(G.seq.length - 1) % glyphRings.length]; ring.m.visible = true; ring.tilt = (Math.random() - 0.5) * 1.4; ring.spin = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random()); ring.born = realTime;
@@ -578,6 +552,7 @@ function updateHint() {
 }
 async function breakShield() {
   const tok = runToken; flow = 'breaking'; boss.shielded = false; G.breaks++;
+  G.breakRuns.push({ key: BOSSES[G.phase].key, variant: G.task.variant, seq: G.seq.slice() }); rec('break', BOSSES[G.phase].name); if (!agentRun) { try { meta.learnSkill(BOSSES[G.phase].key); } catch (e) { /* ignore */ } }
   hud.setRunes(null); clearIndicators(boss); boss.atk = null; boss.state = 'stagger'; boss.stagger = 3.2; boss.t = 0;
   timeScale = 0.2; slowT = 1.2; bloomKick = 2.2; shake = 0.9; fovKick = 8;
   shatter(boss.pos.x, boss.pos.y + 4, boss.pos.z, SHIELD_R); shield.visible = false; G.crack = 0; shieldMat.uniforms.uCrack.value = 0; for (const s of sigils) burst(s.x, 1.6, s.z, 20, 6, COL.jade, 0.6, 0.2, 2.5); clearSigils(); for (const g of glyphRings) g.m.visible = false;
@@ -589,15 +564,15 @@ async function breakShield() {
   cine = { t: 0, dur: 1.7, fn: breakCine }; pushBoss();
   await wait(1.7); if (tok !== runToken) return;
   cine = null; if (flow === 'breaking') flow = 'vuln';
-  hud.setObjective('攻击核心');
+  obj('攻击核心');
 }
 async function bossDefeated() {
   if (flow !== 'vuln' && flow !== 'breaking') return;
-  const tok = runToken; clearIndicators(boss); boss.atk = null;
+  const tok = runToken; clearIndicators(boss); boss.atk = null; rec('kill', BOSSES[G.phase].name);
   if (G.phase < BOSSES.length - 1) {
     flow = 'phaseDown'; boss.state = 'kneel'; boss.t = 0; timeScale = 0.35; slowT = 0.8; shake = 0.6; hud.flash('#e9f4a4', 250); audio.sfx('enemyDie'); audio.sfx('bossRoar', { pitch: 0.7 });
     burst(boss.pos.x, 4, boss.pos.z, 80, 14, COL.brass, 1, 0.3, 2.5, -4);
-    hud.setObjective('');
+    obj('');
     await wait(2.2); if (tok !== runToken) return;
     startBossPhase(G.phase + 1);
   } else {
@@ -610,15 +585,24 @@ async function bossDefeated() {
   }
 }
 function liveScore() { return Math.max(0, Math.round(G.hitScore)); }
-function endRun(win) {
-  flow = 'result'; if (document.pointerLockElement) document.exitPointerLock();
+async function endRun(win) {
+  if (flow === 'result' || flow === 'settle') return;
+  const tok = ++runToken; const byAgent = agentRun;
+  flow = 'settle'; if (document.pointerLockElement) document.exitPointerLock();
+  clearIndicators(); trailOn = false;
   const timeSec = Math.round(gameTime - G.start);
   const score = Math.max(0, Math.round(G.hitScore + G.breaks * 2000 + (win ? 5000 : 0) - timeSec * 5 - G.dmgTaken * 8 - G.hints * 300));
   const rank = !win ? 'C' : score >= 10000 ? 'S' : score >= 8000 ? 'A' : score >= 5500 ? 'B' : 'C';
-  let b = best(); if (score > b) { b = score; try { localStorage.setItem('breaker.best', String(score)); } catch (e) { /* ignore */ } }
-  hud.setRunes(null); hud.setBoss(null); hud.letterbox(false);
+  let b = best(); if (score > b && !byAgent) { b = score; try { localStorage.setItem('breaker.best', String(score)); } catch (e) { /* ignore */ } }
+  hud.setRunes(null); hud.setBoss(null); hud.letterbox(false); hud.setObjective('');
+  rec('finish', (win ? '胜 ' : '败 ') + score + (byAgent ? ' · 机器人' : ''));
+  let res = { reward: 0, passed: 0, total: 0 };
+  try { res = (await meta.settleRun({ win, score, byAgent, breaks: G.breakRuns.slice() })) || res; } catch (e) { /* ignore */ }
+  if (tok !== runToken) return;
+  flow = 'result'; agentRun = false;
   hud.showResult({ win, score, timeSec, breaks: G.breaks, best: b, rank });
-  if (AUTOTEST) document.title = `AT:RESULT win=${win} score=${score} breaks=${G.breaks} t=${timeSec}`;
+  if (res.reward > 0) hud.toast('+' + res.reward + ' pbUSD', 'good');
+  if (AUTOTEST) document.title = `AT:RESULT win=${win} score=${score} breaks=${G.breaks} t=${timeSec} reward=${res.reward} passed=${res.passed}/${res.total}`;
 }
 
 // ---------------------------------------------------------------- cinematics
@@ -652,7 +636,7 @@ function hurtPlayer(dmg, from, rune) {
   const [sx, sy] = project(player.pos.x, 2, player.pos.z); if (dmg > 0) hud.damageNumber(sx, sy, dmg, 'hurt');
   burst(player.pos.x, 1.2, player.pos.z, 14, 5, COL.vermilion, 0.4, 0.15, 2);
   if (from && !rune) { vA.set(player.pos.x - from.x, 0, player.pos.z - from.z).normalize(); player.vel.addScaledVector(vA, 9); if (player.state !== 'dodge') { player.state = 'hurt'; player.t = 0; trailOn = false; } }
-  player.hurtT = 0.3;
+  player.hurtT = 0.3; if (from) player.hitRel = Math.atan2(from.x - player.pos.x, from.z - player.pos.z) - player.yaw;
   if (player.hp <= 0) playerDie();
   return true;
 }
@@ -694,7 +678,7 @@ function killGrunt(e) {
   timeScale = 0.35; slowT = 0.25; G.hitScore += 200;
   const left = enemies.filter((q) => q.alive).length;
   if (flow === 'wave' && left === 0 && G.waveStage === 1) { G.waveStage = 2; wait(0.9).then(() => { if (flow === 'wave') { spawnGrunt(-5, 4); spawnGrunt(5, 4); } }); return; }
-  if (flow === 'wave') { if (left > 0) hud.setObjective(`击败哨兵 ${left}`); else { hud.setObjective(''); audio.sfx('pickup'); wait(1.6).then(() => { if (flow === 'wave') startBossPhase(0); }); flow = 'waveDone'; } }
+  if (flow === 'wave') { if (left > 0) obj(`击败哨兵 ${left}`); else { obj(''); audio.sfx('pickup'); { const tk = runToken; wait(1.6).then(() => { if (flow === 'waveDone' && tk === runToken) startBossPhase(0); }); } flow = 'waveDone'; } }
 }
 
 // ---------------------------------------------------------------- player update
@@ -708,7 +692,7 @@ function startAttack(kind) {
   audio.sfx(kind === 'heavy' ? 'swingHeavy' : 'swing', { pitch: 0.95 + Math.random() * 0.1 });
   trailHex = COL.white;
 }
-let botT = 0;
+let botT = 0, agentT = 0, botYaw = 0;
 function updatePlayer(dt) {
   const P = player, h = P.h;
   const control = playing() && !P.dead;
@@ -720,14 +704,28 @@ function updatePlayer(dt) {
     wantLight = pressed.has('Mouse0') || pressed.has('KeyJ'); wantHeavy = pressed.has('Mouse2') || pressed.has('KeyK'); wantDodge = pressed.has('Space');
     for (let i = 1; i <= 8; i++) if (pressed.has('Digit' + i) || pressed.has('Numpad' + i)) { const r = BOSSES[G.phase] && BOSSES[G.phase].runes[i - 1]; if (r) tryRune(r.id); }
     if (pressed.has('KeyR')) resetRunes();
-    if (AUTOTEST) { // simple bot: walk to target, attack, cast the solution
-      const tgt = nearestEnemy(99); botT += dt;
-      if (tgt) { const dx = tgt.pos.x - P.pos.x, dz = tgt.pos.z - P.pos.z; const d = Math.hypot(dx, dz) - tgt.radius; camYaw = Math.atan2(dx, dz); if (d > 1.6) iz = 1; else if (botT > 0.2) { wantLight = true; botT = 0; } }
-      if (flow === 'boss' && boss && boss.shielded && G.rewind <= 0) { const sg = sigils.find((q) => q.id === G.solution[G.seq.length]); if (sg) { const dx = sg.x - P.pos.x, dz = sg.z - P.pos.z; camYaw = Math.atan2(dx, dz); iz = Math.hypot(dx, dz) > 2.0 ? 1 : 0; if (!iz && botT > 0.3) { wantLight = true; botT = 0; } } }
+  }
+  let botMove = false;
+  if (control && botOn()) { // robot agent (also the ?autotest bot): walk to target, attack, strike the right sigil, dodge telegraphs
+    const steady = agentRun && (meta.agent.prompt || 'steady') !== 'fast'; botT += dt; agentT += dt;
+    let tx = null, tz = 0, stop = 1.6;
+    const tgt = nearestEnemy(99);
+    if (tgt && !(flow === 'boss' && boss && boss.shielded)) { tx = tgt.pos.x; tz = tgt.pos.z; stop = 1.4 + tgt.radius; }
+    if (flow === 'boss' && boss && boss.shielded && G.rewind <= 0) {
+      const next = G.solution[G.seq.length]; const sg = sigils.find((q) => q.id === next);
+      if (sg) { tx = sg.x; tz = sg.z; stop = 1.9; if (steady && G.hint !== next) stop = 4.5; }
     }
+    if (tx !== null) {
+      const dx = tx - P.pos.x, dz = tz - P.pos.z, d = Math.hypot(dx, dz);
+      botYaw = Math.atan2(dx, dz);
+      if (d > stop) { iz = 1; botMove = true; sprint = !steady && d > 6; }
+      else if (botT > (steady ? 0.35 : 0.22) && !(steady && flow === 'boss' && boss && boss.shielded && stop > 2)) { if (flow === 'vuln' && Math.random() < 0.25) wantHeavy = true; else wantLight = true; botT = 0; }
+    }
+    if (inDanger() && P.st >= 22 && (steady || AUTOTEST || Math.random() < 0.02)) { wantDodge = true; iz = 1; botMove = true; botYaw += Math.PI * 0.6; }
   }
   fwd.set(Math.sin(camYaw), 0, Math.cos(camYaw)); right.set(-Math.cos(camYaw), 0, Math.sin(camYaw));
   mv.set(0, 0, 0).addScaledVector(fwd, iz).addScaledVector(right, ix); if (mv.lengthSq() > 1) mv.normalize();
+  if (botMove) mv.set(Math.sin(botYaw), 0, Math.cos(botYaw));
   P.inv = Math.max(0, P.inv - dt); P.t += dt; P.stDelay -= dt;
   let targetSpeed = 0;
   if (P.state === 'move') {
@@ -743,6 +741,7 @@ function updatePlayer(dt) {
   }
   if (P.state !== 'move') P.sprinting = false;
   P.speed = lerp(P.speed, targetSpeed, Math.min(1, dt * 12));
+  if (POSE) { P.st = 100; if (POSE === 2) P.speed = 7.5; if (P.state === 'move') { if (POSE === 3) { P.combo = 0; startAttack('light'); } if (POSE === 4) startAttack('heavy'); if (POSE === 5 && P.t > 0.4) { P.state = 'dodge'; P.t = 0; } } if (P.state === 'attack') P.queued = 'light'; }
   if (P.state === 'move') { P.pos.x += mv.x * P.speed * dt; P.pos.z += mv.z * P.speed * dt; if (P.speed > 1) promptDone('wasd', P.speed * dt); if (mv.lengthSq() < 0.01) P.speed *= 0.8; }
   // attacks
   if (P.state === 'attack' || P.state === 'heavy') {
@@ -789,35 +788,13 @@ function updatePlayer(dt) {
   h.root.position.copy(P.pos); h.root.rotation.y = P.yaw;
   const amt = clamp(P.speed / 6, 0, 1.25);
   P.ph += dt * (4 + P.speed * 1.35);
-  if (P.dead) { P.deadT += dt; const u = easeOut(P.deadT / 0.8); poseLoco(h, 0, 0, gameTime); h.body.rotation.x = -u * 1.45; h.body.position.y = -u * 0.1; h.armR.rotation.x = -u * 1.4; h.armL.rotation.x = -u * 1.2; }
-  else {
-    poseLoco(h, P.ph, Math.min(1, amt), gameTime);
-    if (P.state === 'move' && P.speed > 1) { const step = Math.floor(P.ph / Math.PI); if (step !== P.lastStep) { P.lastStep = step; dust(P.pos.x, P.pos.z, P.sprinting ? 3 : 1, 0.45); if (P.sprinting || step % 2 === 0) audio.sfx('step', { volume: 0.35 }); } }
-    if (P.state === 'attack' || P.state === 'heavy') poseAttack(h, P.state === 'heavy' ? HEAVY : LIGHT[P.combo], P.t);
-    if (P.state === 'dodge') { const u = P.t / 0.45; h.hips.rotation.x = easeOut(u) * TAU; h.body.position.y = -0.4 * Math.sin(u * Math.PI); h.body.scale.z = 1 + 0.3 * Math.sin(u * Math.PI); h.legL.rotation.x = -1.4 * Math.sin(u * Math.PI); h.legR.rotation.x = -1.2 * Math.sin(u * Math.PI); h.armL.rotation.x = -1.2; h.armR.rotation.x = -1.0; h.spine.rotation.x = 0.8 * Math.sin(u * Math.PI); }
-    if (P.hurtT > 0) { P.hurtT -= dt; h.spine.rotation.x -= P.hurtT * 1.5; }
-  }
+  if (P.dead) P.deadT += dt;
+  else if (P.state === 'move' && P.speed > 1) { const step = Math.floor(P.ph / Math.PI); if (step !== P.lastStep) { P.lastStep = step; dust(P.pos.x, P.pos.z, P.sprinting ? 3 : 1, 0.45); if (P.sprinting || step % 2 === 0) audio.sfx('step', { volume: 0.35 }); } }
+  animatePlayer(h, P, P.state === 'heavy' ? HEAVY : P.state === 'attack' ? LIGHT[P.combo] : null, dt, gameTime);
+  if (P.hurtT > 0) P.hurtT -= dt;
   updateFlash(h, dt);
   updateTrail(h, dt);
 }
-function poseAttack(h, A, t) {
-  const w = clamp(t / (A.hit * 0.75), 0, 1), s = easeOut((t - A.hit * 0.6) / Math.max(0.08, A.hit * 0.5)), rec = clamp((t - A.hit - 0.06) / (A.dur - A.hit), 0, 1);
-  const back = 1 - ease(rec);
-  h.legL.rotation.x = -0.5 * back; h.legR.rotation.x = 0.4 * back; h.body.position.y = -0.06 * back;
-  if (A.kind === 'R' || A.kind === 'L' || A.kind === 'H') {
-    const dir = A.kind === 'L' ? -1 : 1; const amp = A.kind === 'H' ? 1.9 : 1.25;
-    const tw = lerp(dir * amp * ease(w), -dir * amp, s) * (s > 0 ? 1 : 1);
-    h.spine.rotation.set(0.15 + 0.15 * s * back, lerp(tw, 0, ease(rec) * 0.6), 0);
-    h.armR.rotation.set(-1.45 * back - 0.3 * (1 - back), dir * 0.3 * (1 - s) * back, -0.2 * dir * back);
-    h.armL.rotation.set(-0.6 * back, 0, 0.5);
-    h.hips.rotation.y = tw * 0.3;
-  } else { // overhead
-    const ax = s > 0 ? lerp(-2.9, -0.5, s) : lerp(-0.4, -2.9, ease(w));
-    h.armR.rotation.set(lerp(-0.3, ax, back), 0, -0.1); h.armL.rotation.set(lerp(-0.3, ax * 0.8, back), 0, 0.2);
-    h.spine.rotation.set((s > 0 ? lerp(-0.3, 0.55, s) : -0.3 * w) * back, 0, 0);
-  }
-}
-
 // ---------------------------------------------------------------- enemy update
 let attackers = 0;
 function updateGrunt(e, dt) {
@@ -950,12 +927,16 @@ function updateCamera(rdt, dt) {
   const pit = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
   if (playing() && !paused) { camYaw += rot * 2.4 * rdt - mouseDX * 0.0026; camPitch = clamp(camPitch + mouseDY * 0.002 - pit * 1.2 * rdt, -0.15, 0.95); }
   mouseDX = mouseDY = 0;
-  if (flow === 'title' || flow === 'result') {
+  if (flow === 'pose') {
+    if (POSE === 1) { camPos.set(player.pos.x + 1.5, 1.45, player.pos.z - 2.4); camLook.set(player.pos.x, 1.05, player.pos.z); }
+    else { camPos.set(player.pos.x + 3.6, 1.4, player.pos.z - 1.0); camLook.set(player.pos.x, 0.95, player.pos.z); }
+  } else if (flow === 'title' || flow === 'result') {
     const a = realTime * 0.08; camPos.set(Math.sin(a) * 20, 6 + Math.sin(realTime * 0.2) * 1.5, Math.cos(a) * 20 - 6); camLook.set(0, 4, -14);
   } else if (cine) {
     cine.t += rdt; cine.fn(clamp(cine.t / cine.dur, 0, 1));
   } else {
-    const dist = 6.4, cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+    if (botOn() && playing()) { camYaw += angDiff(camYaw, player.yaw) * Math.min(1, rdt * 1.1); camPitch += (0.34 - camPitch) * Math.min(1, rdt * 2); }
+    const dist = agentRun ? 7.6 : 6.4, cp = Math.cos(camPitch), sp = Math.sin(camPitch);
     let tx = player.pos.x - Math.sin(camYaw) * dist * cp, ty = 1.7 + dist * sp + 0.6, tz = player.pos.z - Math.cos(camYaw) * dist * cp;
     // boss framing: lift a bit when boss is near
     if (boss && boss.alive && boss.pos.y > -1) ty += 0.8;
@@ -978,13 +959,17 @@ function updateCamera(rdt, dt) {
 // ---------------------------------------------------------------- main loop
 let last = performance.now();
 let lastHud = '';
+let lastMode = '';
+let atFrame = 0;
 const lowHp = document.getElementById('lowhp');
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) { last = now; return; }
   let rdt = Math.min((now - last) / 1000, AUTOTEST ? 0.1 : 0.05); last = now;
   if (AUTOTEST) rdt *= 2;
-  if (paused) { composer.render(); pressed.clear(); return; }
+  const mode = flow === 'title' || flow === 'pose' ? 'title' : flow === 'result' || flow === 'settle' ? 'result' : (flow === 'intro' || flow === 'bossIntro' || flow === 'breaking' || flow === 'finisher' || flow === 'phaseDown') ? 'cinematic' : 'play';
+  if (mode !== lastMode) { lastMode = mode; try { meta.setMode(mode); } catch (e) { /* ignore */ } }
+  if (paused || (panelOpen() && mode !== 'title' && mode !== 'result')) { if (!paused) keys.clear(); composer.render(); pressed.clear(); return; }
   realTime += rdt;
   // timers (real time, so cinematics are not stretched by slow-mo)
   for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= rdt; if (timers[i].t <= 0) { const r = timers[i].res; timers.splice(i, 1); r(); } }
@@ -1022,9 +1007,9 @@ function frame(now) {
   }
   updateCamera(rdt, dt);
   key.position.set(player.pos.x + 12, 28, player.pos.z + 16); key.target.position.set(player.pos.x, 0, player.pos.z);
-  composer.render();
+  if (!AUTOTEST || (++atFrame % 8) === 0) composer.render();
   pressed.clear();
-  if (AUTOTEST && flow !== 'result' && (Math.floor(realTime * 4) !== Math.floor((realTime - rdt) * 4))) document.title = `AT:${flow} phase=${G ? G.phase : '-'} seq=${G ? G.seq.length : 0} breaks=${G ? G.breaks : 0} bossHp=${boss ? Math.round(boss.hp) : '-'} grunts=${enemies.filter((e) => e.alive).length} t=${realTime.toFixed(1)}`;
+  if (AUTOTEST && flow !== 'result' && (Math.floor(realTime * 4) !== Math.floor((realTime - rdt) * 4))) document.title = (window.__err ? window.__err + ' || ' : '') + `AT:${flow} phase=${G ? G.phase : '-'} seq=${G ? G.seq.length : 0} breaks=${G ? G.breaks : 0} bossHp=${boss ? Math.round(boss.hp) : '-'} grunts=${enemies.filter((e) => e.alive).length} t=${realTime.toFixed(1)}`;
 }
 
 function onResize() {
@@ -1036,7 +1021,7 @@ addEventListener('resize', onResize); onResize();
 
 // boot
 resetWorld();
-flow = 'title';
-hud.showTitle({ best: best() });
+flow = POSE ? 'pose' : 'title';
+if (!POSE) hud.showTitle({ best: best() });
 requestAnimationFrame(frame);
 if (AUTOTEST) setTimeout(() => startRun(), 200);
