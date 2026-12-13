@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>智宠擂台 Pet Arena 路演</title>
+<script>
+/* motion is opt-in: only when JS runs, the viewer has not asked for reduced motion, and ?still=1 is absent.
+   Without the .motion class every element sits in its final state, so a script error can never blank a slide. */
+(function () {
+  var html = document.documentElement;
+  var still = /[?&]still=1(&|$)/.test(location.search);
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function set() { html.classList.toggle('motion', !still && !(mq && mq.matches)); }
+  set();
+  if (mq && mq.addEventListener) mq.addEventListener('change', set);
+})();
+</script>
 <style>
 :root {
   color-scheme: dark;
@@ -11,6 +23,7 @@
   --g1: #bababa; --g2: #e0e0e0; --w: #f2f2f2;
   --lime: #e9f4a4; --blue: #4257f5; --red: #d15168; --green: #5ba87e;
   --sans: "PingFang SC", "Hiragino Sans GB", "Avenir Next", "Helvetica Neue", "Source Han Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  --ease: cubic-bezier(.2, .75, .25, 1);
   --s: 1;
 }
 * { box-sizing: border-box; }
@@ -24,9 +37,9 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outline-
 .stage > section {
   position: absolute; inset: 0; padding: 40px 72px 56px;
   display: flex; flex-direction: column; gap: 14px;
-  visibility: hidden; opacity: 0; transition: opacity .28s ease, visibility 0s linear .28s;
+  visibility: hidden;
 }
-.stage > section.on { visibility: visible; opacity: 1; transition: opacity .28s ease; }
+.stage > section.on { visibility: visible; }
 .topic { margin: 0; font-size: 16px; color: var(--g1); }
 .topic b { color: var(--w); font-weight: 600; margin-right: .5em; font-variant-numeric: tabular-nums; }
 h1, h2, h3 { margin: 0; font-weight: 600; }
@@ -46,9 +59,6 @@ p { margin: 0; }
 .cover .tag em { font-style: normal; color: var(--g1); display: block; }
 .cover .meta { font-size: 18px; line-height: 1.7; color: var(--g1); }
 .cover .meta b { color: var(--w); font-weight: 600; }
-.squish { transform-box: fill-box; transform-origin: 50% 100%; animation: squish 1.8s ease-in-out infinite; }
-.squish.late { animation-delay: -.9s; }
-@keyframes squish { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.05, .94); } }
 
 /* problem / solution */
 .ps { display: grid; grid-template-columns: 560px 1fr; gap: 36px; align-items: center; }
@@ -80,10 +90,11 @@ p { margin: 0; }
 .role dl { margin: 10px 0 0; display: grid; grid-template-columns: 3.6em 1fr; gap: 6px 10px; font-size: 17px; line-height: 1.45; }
 .role dt { color: var(--g1); }
 .role dd { margin: 0; color: var(--g2); }
-.metrics { display: grid; grid-template-columns: 7em repeat(3, 1fr); gap: 20px; border-top: 1px solid var(--ln2); padding-top: 14px; align-items: start; }
+.metrics { position: relative; display: grid; grid-template-columns: 7em repeat(3, 1fr); gap: 20px; border-top: 1px solid var(--ln2); padding-top: 14px; align-items: start; }
+.metrics::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--lime); transform-origin: 0 50%; }
 .metrics > p { font-size: 16px; color: var(--g1); padding-top: 4px; }
 .metric b { display: block; font-size: 24px; font-weight: 600; }
-.metric b em { font-style: normal; color: var(--lime); margin-left: .3em; }
+.metric b em { display: inline-block; font-style: normal; color: var(--lime); margin-left: .3em; }
 .metric span { font-size: 15px; color: var(--g1); line-height: 1.5; }
 
 /* business */
@@ -118,10 +129,33 @@ p { margin: 0; }
 .end { display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: center; }
 .links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .links a { display: block; border: 1px solid var(--ln2); border-radius: 14px; padding: 16px 18px; text-decoration: none; color: var(--w); background: var(--k0); }
-.links a:hover { border-color: var(--lime); }
+.links a:hover, .links a:focus-visible { border-color: var(--lime); background: var(--k2); }
 .links a b { display: block; font-size: 23px; font-weight: 600; color: var(--lime); }
 .links a span { display: block; font-size: 15px; color: var(--g1); line-height: 1.5; margin-top: 4px; word-break: break-all; }
 .closing { font-size: 30px; font-weight: 600; line-height: 1.35; }
+
+/* mechanism slide: presenter stepping (down arrow or "." walks the six stages) */
+.loop .st, .loop .dimx { transition: opacity .2s ease; }
+.loop[data-step] .st, .loop[data-step] .dimx { opacity: .25; }
+.loop[data-step="1"] .st1, .loop[data-step="2"] .st2, .loop[data-step="3"] .st3,
+.loop[data-step="4"] .st4, .loop[data-step="5"] .st5, .loop[data-step="6"] .st6 { opacity: 1; }
+.loop .hl { opacity: 0; transition: opacity .2s ease; }
+.loop[data-step="1"] .hl1, .loop[data-step="2"] .hl2, .loop[data-step="3"] .hl3,
+.loop[data-step="4"] .hl4, .loop[data-step="5"] .hl5, .loop[data-step="6"] .hl6 { opacity: 1; }
+.loop[data-step] .pg, .loop[data-step] .token { visibility: hidden; }
+
+/* 3D pet slots: the viewer (../petview.js) paints a canvas into each slot and adds .is-3d after its first frame;
+   until then, or if WebGL / modules are unavailable, the SVG drawing inside the slot is what you see */
+.pet3d { position: relative; display: inline-block; }
+foreignObject > .pet3d { display: block; width: 100%; height: 100%; transform-origin: 50% 100%; }
+.pet3d > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pet3d > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pet3d.is-3d > svg { visibility: hidden; }
+.stage svg { overflow: visible; } /* slots are a little bigger than the drawings; let fur and ears spill past a scene edge */
+.is-3d .squish { animation: none !important; }
+
+/* things that only exist while moving: invisible in the final / still state */
+.fo, .travel, .token, .coinf, .pg, .scrub, .ringp { opacity: 0; }
 
 /* chrome (inside the stage, so it scales with it) */
 .hud { position: absolute; right: 20px; bottom: 12px; display: flex; align-items: center; gap: 10px; z-index: 5; font-size: 15px; color: var(--g1); }
@@ -129,16 +163,132 @@ p { margin: 0; }
 .hud button:hover { border-color: var(--g1); color: var(--w); }
 .hud button:disabled { opacity: .35; cursor: default; }
 .count { min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
-.progress { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--lime); width: 0; z-index: 5; transition: width .25s ease; }
+.progress { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--lime); width: 100%; transform-origin: 0 50%; transform: scaleX(0); z-index: 5; }
 
-@media (prefers-reduced-motion: reduce) {
-  .squish { animation: none; }
-  .stage > section, .stage > section.on, .progress { transition: none; }
+/* ================= motion (only under html.motion) ================= */
+/* slide transitions: outgoing leaves first, incoming follows; direction-aware */
+.motion .stage > section.on { animation: secIn .3s var(--ease) .1s backwards; }
+.motion .stage[data-dir="back"] > section.on { animation-name: secInB; }
+.motion .stage > section.leaving { visibility: visible; pointer-events: none; animation: secOut .18s ease-in both; }
+.motion .stage[data-dir="back"] > section.leaving { animation-name: secOutB; }
+.motion .progress { transition: transform .3s var(--ease); }
+@keyframes secIn { from { opacity: 0; transform: translateX(36px); } }
+@keyframes secInB { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes secOut { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes secOutB { to { opacity: 0; transform: translateX(28px); } }
+
+/* entrance vocabulary: keyed to the active section, delay via --d, all "backwards" so the end state is the plain layout */
+.motion .on .r  { animation: rise var(--t, .5s) var(--ease) calc(var(--d, 0s) + .12s) backwards; }
+.motion .on .f  { animation: fade var(--t, .45s) ease calc(var(--d, 0s) + .12s) backwards; }
+.motion .on .p  { transform-box: fill-box; transform-origin: 50% 50%; animation: pop var(--t, .45s) var(--ease) calc(var(--d, 0s) + .12s) backwards; }
+.motion .on .dr { stroke-dasharray: 1; animation: draw var(--t, .4s) ease-out calc(var(--d, 0s) + .12s) backwards; }
+.motion .on .sx { transform-box: fill-box; transform-origin: 0 50%; animation: growx var(--t, .45s) var(--ease) calc(var(--d, 0s) + .12s) backwards; }
+.motion .on .stamp { transform-box: fill-box; transform-origin: 50% 50%; animation: stamp .42s var(--ease) calc(var(--d, 0s) + .12s) backwards; }
+.motion .on .fo { animation: fadeout var(--t, .3s) ease calc(var(--d, 0s) + .12s) backwards; }
+.motion .on .hop { transform-box: fill-box; transform-origin: 50% 100%; animation: hop .72s cubic-bezier(.3, .6, .4, 1) calc(var(--d, 0s) + .12s) backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(var(--y, 14px)); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { 0% { opacity: 0; transform: scale(.5); } 60% { opacity: 1; transform: scale(1.08); } }
+@keyframes draw { 0% { stroke-dashoffset: 1; opacity: 0; } 12% { opacity: 1; } 100% { stroke-dashoffset: 0; } }
+@keyframes growx { from { transform: scaleX(0); } }
+@keyframes stamp { 0% { opacity: 0; transform: scale(1.6) rotate(-8deg); } 55% { opacity: 1; transform: scale(.94) rotate(2deg); } }
+@keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hop { 0% { opacity: 0; transform: translateY(-150px) scale(.92, 1.08); } 12% { opacity: 1; } 60% { transform: translateY(0) scale(1.12, .86); } 80% { transform: translateY(-14px) scale(.97, 1.04); } }
+
+/* ambient: pets breathe and blink only on the active slide; symbol internals read inherited variables */
+.motion .on .squish { transform-box: fill-box; transform-origin: 50% 100%; animation: squish 1.8s ease-in-out 1.2s infinite; }
+.motion .on .squish.late { animation-delay: .3s; }
+@keyframes squish { 0%, 100% { transform: none; } 50% { transform: scale(1.05, .94); } }
+.motion .on use { --blink: blink; --sweat: sweat; }
+.eyes { transform-box: fill-box; transform-origin: 50% 50%; animation-name: var(--blink, none); animation-duration: 4.6s; animation-delay: 1.4s; animation-iteration-count: infinite; }
+.sweat { animation-name: var(--sweat, none); animation-duration: 2.2s; animation-delay: 1s; animation-iteration-count: infinite; animation-timing-function: ease-in; }
+@keyframes blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
+@keyframes sweat { 0%, 100% { transform: none; opacity: 1; } 70% { transform: translateY(9px); opacity: 0; } 71% { transform: translateY(-3px); opacity: 0; } }
+
+/* 1 cover: the clever pet nudges the clumsy one now and then */
+.motion .on .wobA { transform-box: fill-box; transform-origin: 50% 100%; animation: wobA 5s ease-in-out 2s infinite; }
+.motion .on .nudgeB { animation: nudgeB 5s ease-in-out 2s infinite; }
+.motion .on .hitfx { transform-box: fill-box; transform-origin: 50% 50%; animation: hitfx 5s ease-out 2s infinite; }
+@keyframes nudgeB { 0%, 70%, 86%, 100% { transform: none; } 77% { transform: translateX(-18px); } }
+@keyframes wobA { 0%, 74%, 96%, 100% { transform: none; } 79% { transform: translateX(-8px) rotate(-8deg); } 85% { transform: rotate(5deg); } 91% { transform: rotate(-2deg); } }
+@keyframes hitfx { 0%, 74%, 88%, 100% { transform: none; opacity: 1; } 78% { transform: scale(1.45); opacity: 1; } 82% { opacity: .4; } }
+
+/* 3 how to play */
+.motion .on .travel { animation: travel .8s linear .32s backwards; }
+@keyframes travel { 0% { opacity: 0; transform: translate(160px, 145px); } 10%, 90% { opacity: 1; } 100% { opacity: 0; transform: translate(990px, 145px); } }
+.motion .on .jig { animation: jig 1.4s ease-in-out 1.4s infinite alternate; }
+.motion .on .jig.rev { animation-name: jigR; }
+@keyframes jig { from { transform: none; } to { transform: translateX(6px); } }
+@keyframes jigR { from { transform: none; } to { transform: translateX(6px); } }
+.motion .on .tw { transform-box: fill-box; transform-origin: 50% 50%; animation: tw 2.4s ease-in-out 1.5s infinite; }
+@keyframes tw { 0%, 100% { transform: none; } 50% { transform: scale(.55) rotate(45deg); } }
+
+/* 4 mechanism loop */
+.motion .on .token { animation: orbit 6s linear 2.6s infinite; }
+@keyframes orbit {
+  0% { opacity: 1; transform: translate(110px, 60px); }
+  27.47% { transform: translate(610px, 60px); }
+  50% { transform: translate(610px, 470px); }
+  77.47% { transform: translate(110px, 470px); }
+  100% { opacity: 1; transform: translate(110px, 60px); }
 }
+.motion .on .pg { animation: ping 6s ease-out var(--pd) infinite; }
+@keyframes ping { 0% { opacity: .95; } 16%, 100% { opacity: 0; } }
+.motion .on .coinf { animation: drop 2.4s ease-in var(--cd) infinite; }
+@keyframes drop {
+  0% { opacity: 0; transform: translate(var(--cx), var(--y0)); }
+  10% { opacity: 1; }
+  38% { opacity: 1; }
+  45%, 100% { opacity: 0; transform: translate(var(--cx), var(--y1)); }
+}
+.motion .on .pushA { transform-box: fill-box; transform-origin: 50% 100%; animation: pushA 4.2s ease-in-out 2.6s infinite; }
+.motion .on .pushB { animation: pushB 4.2s ease-in-out 2.6s infinite; }
+@keyframes pushA { 0%, 15%, 100% { transform: none; } 32% { transform: translateX(-46px) rotate(-6deg); } 42% { transform: translateX(-50px) rotate(4deg); } 52% { transform: translateX(-46px) rotate(-2deg); } 72% { transform: none; } 80% { transform: translateX(6px); } }
+@keyframes pushB { 0%, 15%, 100% { transform: none; } 32%, 52% { transform: translateX(-40px); } 72% { transform: none; } 78% { transform: translateX(10px); } }
+
+/* 5 anti-cheat: the residual risk stays unresolved */
+.motion .on .wob { transform-box: fill-box; transform-origin: 50% 50%; animation: wob 2.6s ease-in-out 1.6s infinite; }
+@keyframes wob { 0%, 100% { transform: none; } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+.motion .on .flash { animation: flash 1.3s ease-in-out 1.6s infinite; }
+@keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* 6 roles */
+.motion .on .scrub { animation: scrub 2s linear 1.2s infinite; }
+@keyframes scrub { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 1; transform: translateY(104px); } }
+.motion .on .glow { animation: flash 2.4s ease-in-out 1.2s infinite; }
+.motion .on .metrics::before { animation: growx .6s var(--ease) .82s backwards; }
+
+/* 7 business */
+.motion .on .flick { animation: flick 3.2s ease-in-out 1.4s infinite; }
+@keyframes flick { 0%, 86%, 100% { opacity: 1; } 90% { opacity: .35; } 94% { opacity: 1; } 97% { opacity: .5; } }
+.motion .on .march { animation: march 1.6s linear 1s infinite; }
+@keyframes march { to { stroke-dashoffset: -22; } }
+
+/* 8 roadmap */
+.motion .on .hopIn { transform-box: fill-box; transform-origin: 50% 100%; animation: hopIn .8s ease-out .45s backwards; }
+@keyframes hopIn { 0% { opacity: 0; transform: translate(-80px, 0); } 15% { opacity: 1; } 32% { transform: translate(-54px, -30px); } 52% { transform: translate(-28px, 0) scale(1.08, .9); } 74% { transform: translate(-10px, -14px); } }
+.motion .on .pulse { animation: flash 1.8s ease-in-out 1.2s infinite; }
+.motion .on .ringp { transform-box: fill-box; transform-origin: 50% 50%; animation: ringp 1.8s ease-out 1.2s infinite; }
+@keyframes ringp { 0% { opacity: .9; transform: none; } 100% { opacity: 0; transform: scale(2.2); } }
+
+/* 9 end */
+.motion .on .wave { transform-box: fill-box; transform-origin: 50% 100%; animation: wave 1.8s ease-in-out 1.2s infinite; }
+@keyframes wave { 0%, 80%, 100% { transform: none; } 20% { transform: rotate(-7deg); } 40% { transform: rotate(5deg); } 60% { transform: rotate(-3deg); } }
+.motion .on .bob { animation: bob 1.8s ease-in-out 2.1s infinite; }
+@keyframes bob { 0%, 100% { transform: none; } 50% { transform: translateY(-8px); } }
+.motion .links a { transition: transform .18s var(--ease), border-color .18s ease, background-color .18s ease; }
+.motion .links a:hover, .motion .links a:focus-visible { transform: translateY(-4px); }
+
+/* tab hidden: freeze everything */
+.motion.paused *, .motion.paused *::before { animation-play-state: paused !important; }
+.motion.paused use, .motion .on .is-3d use { --blink: none; --sweat: none; }
+
 @media print {
   html, body { overflow: visible; height: auto; }
+  *, *::before { animation: none !important; transition: none !important; }
+  use { --blink: none !important; --sweat: none !important; }
   .stage { position: relative; left: 0; top: 0; transform: none; height: auto; overflow: visible; }
-  .stage > section { position: relative; height: 720px; visibility: visible; opacity: 1; page-break-after: always; }
+  .stage > section { position: relative; height: 720px; visibility: visible; page-break-after: always; }
   .hud, .progress { display: none; }
 }
 </style>
@@ -155,14 +305,16 @@ p { margin: 0; }
       <path d="M66 6C71 1 79 3 79 7C74 10 69 9 66 6Z" fill="#5ba87e"/>
       <path d="M60 18C92 18 113 44 113 75C113 99 93 106 60 106C27 106 7 99 7 75C7 44 28 18 60 18Z" fill="#e9f4a4"/>
       <ellipse cx="34" cy="38" rx="10" ry="5.5" fill="#ffffff" opacity=".5" transform="rotate(-32 34 38)"/>
-      <ellipse cx="42" cy="64" rx="15" ry="17" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
-      <ellipse cx="80" cy="62" rx="12" ry="14" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
-      <circle cx="36" cy="71" r="7" fill="#000"/>
-      <circle cx="85" cy="56" r="6" fill="#000"/>
+      <g class="eyes">
+        <ellipse cx="42" cy="64" rx="15" ry="17" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+        <ellipse cx="80" cy="62" rx="12" ry="14" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+        <circle cx="36" cy="71" r="7" fill="#000"/>
+        <circle cx="85" cy="56" r="6" fill="#000"/>
+      </g>
       <ellipse cx="23" cy="84" rx="7" ry="4" fill="#d15168" opacity=".55"/>
       <ellipse cx="98" cy="82" rx="7" ry="4" fill="#d15168" opacity=".55"/>
       <path d="M48 92q5.5-6 11 0t11 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/>
-      <path d="M106 40c4 6 5 9 2 11s-7 0-6-4c0-2 2-4 4-7z" fill="#f2f2f2" stroke="#000" stroke-width="1.5"/>
+      <path class="sweat" d="M106 40c4 6 5 9 2 11s-7 0-6-4c0-2 2-4 4-7z" fill="#f2f2f2" stroke="#000" stroke-width="1.5"/>
     </symbol>
     <!-- Nuonuo after training: same body, focused face -->
     <symbol id="petA2" viewBox="0 0 120 116">
@@ -172,12 +324,14 @@ p { margin: 0; }
       <path d="M60 7C56 1 47 1 46 5C50 9 56 9 60 7Z" fill="#5ba87e"/>
       <path d="M60 18C92 18 113 44 113 75C113 99 93 106 60 106C27 106 7 99 7 75C7 44 28 18 60 18Z" fill="#e9f4a4"/>
       <ellipse cx="34" cy="38" rx="10" ry="5.5" fill="#ffffff" opacity=".5" transform="rotate(-32 34 38)"/>
-      <ellipse cx="44" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
-      <ellipse cx="78" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
-      <circle cx="49" cy="64" r="7.5" fill="#000"/>
-      <circle cx="83" cy="64" r="7.5" fill="#000"/>
-      <circle cx="51.5" cy="60.5" r="2.4" fill="#ffffff"/>
-      <circle cx="85.5" cy="60.5" r="2.4" fill="#ffffff"/>
+      <g class="eyes">
+        <ellipse cx="44" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+        <ellipse cx="78" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+        <circle cx="49" cy="64" r="7.5" fill="#000"/>
+        <circle cx="83" cy="64" r="7.5" fill="#000"/>
+        <circle cx="51.5" cy="60.5" r="2.4" fill="#ffffff"/>
+        <circle cx="85.5" cy="60.5" r="2.4" fill="#ffffff"/>
+      </g>
       <path d="M31 42l21 5M91 42l-21 5" stroke="#000" stroke-width="3.5" stroke-linecap="round"/>
       <ellipse cx="24" cy="84" rx="7" ry="4" fill="#d15168" opacity=".55"/>
       <ellipse cx="97" cy="84" rx="7" ry="4" fill="#d15168" opacity=".55"/>
@@ -190,12 +344,14 @@ p { margin: 0; }
       <circle cx="60" cy="6" r="4.5" fill="#e9f4a4"/>
       <path d="M60 18C92 18 113 44 113 75C113 99 93 106 60 106C27 106 7 99 7 75C7 44 28 18 60 18Z" fill="#4257f5"/>
       <ellipse cx="34" cy="38" rx="10" ry="5.5" fill="#ffffff" opacity=".35" transform="rotate(-32 34 38)"/>
-      <ellipse cx="44" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
-      <ellipse cx="78" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
-      <circle cx="49" cy="64" r="7.5" fill="#000"/>
-      <circle cx="83" cy="64" r="7.5" fill="#000"/>
-      <circle cx="51.5" cy="60.5" r="2.4" fill="#ffffff"/>
-      <circle cx="85.5" cy="60.5" r="2.4" fill="#ffffff"/>
+      <g class="eyes" style="animation-delay:2.6s">
+        <ellipse cx="44" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+        <ellipse cx="78" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+        <circle cx="49" cy="64" r="7.5" fill="#000"/>
+        <circle cx="83" cy="64" r="7.5" fill="#000"/>
+        <circle cx="51.5" cy="60.5" r="2.4" fill="#ffffff"/>
+        <circle cx="85.5" cy="60.5" r="2.4" fill="#ffffff"/>
+      </g>
       <path d="M31 44l21 4M91 44l-21 4" stroke="#000" stroke-width="3.5" stroke-linecap="round"/>
       <ellipse cx="24" cy="84" rx="7" ry="4" fill="#d15168" opacity=".6"/>
       <ellipse cx="97" cy="84" rx="7" ry="4" fill="#d15168" opacity=".6"/>
@@ -209,10 +365,12 @@ p { margin: 0; }
       <g clip-path="url(#refBody)" fill="#111"><rect x="20" y="88" width="12" height="30"/><rect x="44" y="88" width="12" height="30"/><rect x="68" y="88" width="12" height="30"/><rect x="92" y="88" width="12" height="30"/></g>
       <path d="M22 40C28 14 92 14 98 40Z" fill="#111"/>
       <rect x="64" y="36" width="46" height="7" rx="3.5" fill="#111"/>
-      <ellipse cx="44" cy="60" rx="11" ry="13" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
-      <ellipse cx="76" cy="60" rx="11" ry="13" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
-      <circle cx="44" cy="62" r="5.5" fill="#000"/>
-      <circle cx="76" cy="62" r="5.5" fill="#000"/>
+      <g class="eyes" style="animation-delay:2s">
+        <ellipse cx="44" cy="60" rx="11" ry="13" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+        <ellipse cx="76" cy="60" rx="11" ry="13" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+        <circle cx="44" cy="62" r="5.5" fill="#000"/>
+        <circle cx="76" cy="62" r="5.5" fill="#000"/>
+      </g>
       <path d="M53 78h12" stroke="#000" stroke-width="3" stroke-linecap="round"/>
       <rect x="64" y="74" width="16" height="8" rx="4" fill="#e9f4a4" stroke="#000" stroke-width="1.5"/>
     </symbol>
@@ -245,19 +403,21 @@ p { margin: 0; }
 <!-- 1 cover -->
 <section class="cover" id="s1" aria-label="封面">
   <div class="left">
-    <h1>智宠擂台<span>Pet Arena</span></h1>
-    <p class="tag">养一只会自己变聪明的 AI 宠物，<br>上擂台，赢奖励。<em>每一场对战都能被重放验证。</em></p>
-    <p class="meta">团队 <b>破壁者</b><br>Proof of Intelligence: AI Ideathon</p>
+    <h1 class="r" style="--y:28px;--t:.6s">智宠擂台<span class="r" style="--d:.12s">Pet Arena</span></h1>
+    <p class="tag r" style="--d:.24s">养一只会自己变聪明的 AI 宠物，<br>上擂台，赢奖励。<em>每一场对战都能被重放验证。</em></p>
+    <p class="meta r" style="--d:.36s">团队 <b>破壁者</b><br>Proof of Intelligence: AI Ideathon</p>
   </div>
   <svg width="540" height="460" viewBox="0 0 540 460" role="img" aria-label="圆形擂台上，一只呆呆的黄绿色宠物和一只机灵的蓝色宠物面对面准备开推">
-    <ellipse cx="270" cy="350" rx="252" ry="76" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
-    <ellipse cx="270" cy="346" rx="206" ry="58" fill="none" stroke="#e9f4a4" stroke-width="3" opacity=".7"/>
-    <ellipse cx="270" cy="346" rx="206" ry="58" fill="none" stroke="#000" stroke-width="3" stroke-dasharray="2 22" opacity=".9"/>
-    <use class="squish" href="#petA" x="58" y="170" width="200" height="193"/>
-    <g transform="matrix(-1 0 0 1 772 0)"><use class="squish late" href="#petB" x="290" y="160" width="204" height="197"/></g>
-    <g stroke="#f2f2f2" stroke-width="4" stroke-linecap="round">
-      <path d="M262 214l10-16M276 222l18-8M258 232l-2-14"/>
+    <g class="r" style="--d:.1s;--y:20px">
+      <ellipse cx="270" cy="350" rx="252" ry="76" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
+      <ellipse cx="270" cy="346" rx="206" ry="58" fill="none" stroke="#e9f4a4" stroke-width="3" opacity=".7"/>
+      <ellipse cx="270" cy="346" rx="206" ry="58" fill="none" stroke="#000" stroke-width="3" stroke-dasharray="2 22" opacity=".9"/>
     </g>
+    <g class="hop" style="--d:.3s"><foreignObject x="38.0" y="135.3" width="240.0" height="235.5"><span class="pet3d wobA" data-look="lime" data-kind="pet" data-expr="clumsy" data-pose="idle" data-yaw="25" data-pitch="8"><svg viewBox="38.0 135.3 240.0 235.5" aria-hidden="true"><use class="squish" href="#petA" x="58" y="170" width="200" height="193"/></svg></span></foreignObject></g>
+    <g class="hop" style="--d:.46s"><foreignObject x="257.6" y="124.5" width="244.8" height="240.3"><span class="pet3d nudgeB" data-look="blue" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="-25" data-pitch="8"><svg viewBox="257.6 124.5 244.8 240.3" aria-hidden="true"><g transform="matrix(-1 0 0 1 772 0)"><use class="squish late" href="#petB" x="290" y="160" width="204" height="197"/></g></svg></span></foreignObject></g>
+    <g class="p" style="--d:1s"><g class="hitfx" stroke="#f2f2f2" stroke-width="4" stroke-linecap="round">
+      <path d="M262 214l10-16M276 222l18-8M258 232l-2-14"/>
+    </g></g>
   </svg>
 </section>
 
@@ -267,8 +427,8 @@ p { margin: 0; }
   <h2>挖矿看不见，AI 聪不聪明也只能听别人说。</h2>
   <div class="ps grow">
     <div class="prob">
-      <p class="colhead">现在</p>
-      <div class="row">
+      <p class="colhead f">现在</p>
+      <div class="row r" style="--d:.05s">
         <svg width="150" height="120" viewBox="0 0 150 120" role="img" aria-label="一台上了锁的服务器，外面的人一脸问号">
           <rect x="12" y="14" width="84" height="94" rx="10" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
           <path d="M24 32h60M24 44h44" stroke="#3a3a3a" stroke-width="3" stroke-linecap="round"/>
@@ -276,42 +436,48 @@ p { margin: 0; }
           <rect x="38" y="66" width="32" height="24" rx="4" fill="#bababa"/>
           <circle cx="126" cy="66" r="10" fill="#bababa"/>
           <path d="M110 108c0-18 8-28 16-28s16 10 16 28z" fill="#bababa"/>
-          <text x="120" y="44" font-size="26" font-weight="700" fill="#d15168">?</text>
+          <text class="p" style="--d:.3s" x="120" y="44" font-size="26" font-weight="700" fill="#d15168">?</text>
         </svg>
         <div><h3>挖矿看不见，也不敢碰</h3><p>Bittensor 挖矿要命令行和服务器。玩休闲游戏的普通人，找不到一个入口。</p></div>
       </div>
-      <div class="row">
+      <div class="row r" style="--d:.22s">
         <svg width="150" height="120" viewBox="0 0 150 120" role="img" aria-label="一个封死的打分盒子，旁边的眼睛被划掉">
           <rect x="8" y="24" width="90" height="72" rx="10" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
           <text x="53" y="58" text-anchor="middle" font-size="18" fill="#bababa">打分</text>
           <text x="53" y="84" text-anchor="middle" font-size="20" font-weight="700" fill="#d15168">? ? ?</text>
           <path d="M106 66q18-18 36 0q-18 18-36 0z" fill="none" stroke="#bababa" stroke-width="3"/>
           <circle cx="124" cy="66" r="5.5" fill="#bababa"/>
-          <path d="M108 86l32-40" stroke="#d15168" stroke-width="3.5" stroke-linecap="round"/>
+          <path class="dr" pathLength="1" style="--d:.45s" d="M108 86l32-40" stroke="#d15168" stroke-width="3.5" stroke-linecap="round"/>
         </svg>
         <div><h3>AI 聪不聪明，外人查不了</h3><p>很多子网的打分过程是黑箱，外人没法自己核对，只能相信结果。</p></div>
       </div>
     </div>
     <div class="sol">
-      <p class="colhead us">智宠擂台：一个谁都会玩的游戏</p>
+      <p class="colhead us f" style="--d:.45s">智宠擂台：一个谁都会玩的游戏</p>
       <svg width="520" height="250" viewBox="0 0 520 250" role="img" aria-label="训练好的黄绿色宠物和蓝色宠物在擂台上对推，上方是一条重放进度条和一个绿色对勾">
-        <rect x="40" y="10" width="440" height="40" rx="20" fill="#111" stroke="#3a3a3a"/>
-        <path d="M70 22a10 10 0 1 0 10 8" fill="none" stroke="#e0e0e0" stroke-width="3" stroke-linecap="round"/>
-        <path d="M66 16l6 7-9 2z" fill="#e0e0e0"/>
-        <rect x="96" y="27" width="300" height="6" rx="3" fill="#3a3a3a"/>
-        <rect x="96" y="27" width="300" height="6" rx="3" fill="#5ba87e"/>
-        <g fill="#000" opacity=".55"><rect x="146" y="27" width="2" height="6"/><rect x="196" y="27" width="2" height="6"/><rect x="246" y="27" width="2" height="6"/><rect x="296" y="27" width="2" height="6"/><rect x="346" y="27" width="2" height="6"/></g>
-        <circle cx="440" cy="30" r="13" fill="#5ba87e"/>
-        <path d="M433 30l5 5 9-10" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-        <ellipse cx="260" cy="200" rx="230" ry="44" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
-        <ellipse cx="260" cy="197" rx="186" ry="32" fill="none" stroke="#e9f4a4" stroke-width="2.5" opacity=".6"/>
-        <use href="#petA2" x="110" y="74" width="140" height="135"/>
-        <g transform="matrix(-1 0 0 1 680 0)"><use href="#petB" x="262" y="80" width="134" height="130"/></g>
+        <g class="f" style="--d:.55s">
+          <rect x="40" y="10" width="440" height="40" rx="20" fill="#111" stroke="#3a3a3a"/>
+          <path d="M70 22a10 10 0 1 0 10 8" fill="none" stroke="#e0e0e0" stroke-width="3" stroke-linecap="round"/>
+          <path d="M66 16l6 7-9 2z" fill="#e0e0e0"/>
+          <rect x="96" y="27" width="300" height="6" rx="3" fill="#3a3a3a"/>
+        </g>
+        <rect class="sx" style="--d:.66s;--t:.4s" x="96" y="27" width="300" height="6" rx="3" fill="#5ba87e"/>
+        <g class="f" style="--d:.66s" fill="#000" opacity=".55"><rect x="146" y="27" width="2" height="6"/><rect x="196" y="27" width="2" height="6"/><rect x="246" y="27" width="2" height="6"/><rect x="296" y="27" width="2" height="6"/><rect x="346" y="27" width="2" height="6"/></g>
+        <g class="p" style="--d:1s">
+          <circle cx="440" cy="30" r="13" fill="#5ba87e"/>
+          <path d="M433 30l5 5 9-10" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <g class="r" style="--d:.5s;--y:24px">
+          <ellipse cx="260" cy="200" rx="230" ry="44" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
+          <ellipse cx="260" cy="197" rx="186" ry="32" fill="none" stroke="#e9f4a4" stroke-width="2.5" opacity=".6"/>
+          <foreignObject x="96.0" y="49.7" width="168.0" height="164.7"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="20" data-pitch="8"><svg viewBox="96.0 49.7 168.0 164.7" aria-hidden="true"><use class="squish" href="#petA2" x="110" y="74" width="140" height="135"/></svg></span></foreignObject>
+          <foreignObject x="270.6" y="56.6" width="160.8" height="158.6"><span class="pet3d" data-look="blue" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="-20" data-pitch="8"><svg viewBox="270.6 56.6 160.8 158.6" aria-hidden="true"><g transform="matrix(-1 0 0 1 680 0)"><use class="squish late" href="#petB" x="262" y="80" width="134" height="130"/></g></svg></span></foreignObject>
+        </g>
       </svg>
       <ul>
-        <li><b>看得见</b>你亲眼看着宠物一点点变聪明</li>
-        <li><b>查得到</b>每场结果都能重放，谁来算都一样</li>
-        <li><b>谁都会玩</b>点一下就训练，把对手推出圈就赢</li>
+        <li class="r" style="--d:.72s"><b>看得见</b>你亲眼看着宠物一点点变聪明</li>
+        <li class="r" style="--d:.82s"><b>查得到</b>每场结果都能重放，谁来算都一样</li>
+        <li class="r" style="--d:.92s"><b>谁都会玩</b>点一下就训练，把对手推出圈就赢</li>
       </ul>
     </div>
   </div>
@@ -321,85 +487,101 @@ p { margin: 0; }
 <section id="s3" aria-label="怎么玩">
   <p class="topic"><b>3</b>怎么玩</p>
   <h2>看着它变聪明，再上擂台比一比。</h2>
-  <p class="lead">玩家只做三件事：选一种性格、带上技能卡、按“训练”。</p>
+  <p class="lead f" style="--d:.05s">玩家只做三件事：选一种性格、带上技能卡、按“训练”。</p>
   <svg width="1136" height="440" viewBox="0 0 1136 440" role="img" aria-labelledby="playT">
     <title id="playT">玩家的五步：孵化、训练、上擂台、裁判重放确认、领奖励。训练前宠物乱撞，训练后会追、会推、会躲。</title>
-    <g fill="#000" stroke="#262626" stroke-width="1.5">
-      <rect x="0" y="0" width="180" height="290" rx="18"/>
-      <rect x="194" y="0" width="330" height="290" rx="18"/>
-      <rect x="538" y="0" width="210" height="290" rx="18"/>
-      <rect x="762" y="0" width="200" height="290" rx="18"/>
-      <rect x="976" y="0" width="160" height="290" rx="18"/>
+
+    <!-- panel 1: hatch -->
+    <g class="r" style="--d:0s">
+      <rect x="0" y="0" width="180" height="290" rx="18" fill="#000" stroke="#262626" stroke-width="1.5"/>
+      <circle cx="26" cy="26" r="14" fill="#e0e0e0"/><text x="26" y="32" font-size="16" font-weight="700" text-anchor="middle" fill="#000">1</text>
+      <path d="M46 92C42 74 60 62 72 72L82 60 92 74 104 64 114 78C126 70 140 86 132 100Z" fill="#f2f2f2" stroke="#000" stroke-width="2" transform="rotate(-18 90 80)"/>
+      <foreignObject x="25.2" y="91.3" width="129.6" height="126.9"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="clumsy" data-pose="idle" data-yaw="10" data-pitch="8"><svg viewBox="25.2 91.3 129.6 126.9" aria-hidden="true"><use class="squish" href="#petA" x="36" y="110" width="108" height="104"/></svg></span></foreignObject>
+      <path d="M34 168L48 182 60 168 74 184 88 168 102 184 116 168 130 182 146 168C150 212 128 238 90 238C52 238 30 212 34 168Z" fill="#f2f2f2" stroke="#000" stroke-width="2"/>
+      <path d="M70 210l8 8M100 202l-6 10" stroke="#bababa" stroke-width="2" stroke-linecap="round"/>
+      <text x="90" y="330" text-anchor="middle" font-size="24" font-weight="600" fill="#f2f2f2">孵化</text>
+      <text x="90" y="360" text-anchor="middle" font-size="17" fill="#e0e0e0">领一只新宠物</text>
+      <text x="90" y="388" text-anchor="middle" font-size="15" fill="#bababa">生成一个新大脑</text>
     </g>
-    <!-- step numbers: this is a real sequence -->
-    <g font-size="16" font-weight="700" text-anchor="middle" fill="#000">
-      <circle cx="26" cy="26" r="14" fill="#e0e0e0"/><text x="26" y="32">1</text>
-      <circle cx="220" cy="26" r="14" fill="#e0e0e0"/><text x="220" y="32">2</text>
-      <circle cx="564" cy="26" r="14" fill="#e0e0e0"/><text x="564" y="32">3</text>
-      <circle cx="788" cy="26" r="14" fill="#e0e0e0"/><text x="788" y="32">4</text>
-      <circle cx="1002" cy="26" r="14" fill="#e0e0e0"/><text x="1002" y="32">5</text>
+
+    <!-- panel 2: train, clumsy -> focused -->
+    <g class="r" style="--d:.15s">
+      <rect x="194" y="0" width="330" height="290" rx="18" fill="#000" stroke="#262626" stroke-width="1.5"/>
+      <circle cx="220" cy="26" r="14" fill="#e0e0e0"/><text x="220" y="32" font-size="16" font-weight="700" text-anchor="middle" fill="#000">2</text>
+      <foreignObject x="204.0" y="110.5" width="120.0" height="118.3"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="clumsy" data-pose="wobble" data-yaw="15" data-pitch="8"><svg viewBox="204.0 110.5 120.0 118.3" aria-hidden="true"><g transform="rotate(-14 270 190)"><use href="#petA" x="214" y="128" width="100" height="97"/></g></svg></span></foreignObject>
+      <text x="228" y="110" font-size="24" font-weight="700" fill="#d15168">?</text>
+      <text x="300" y="98" font-size="20" font-weight="700" fill="#d15168">?</text>
+      <path d="M200 236q30-14 60 4" fill="none" stroke="#3a3a3a" stroke-width="2" stroke-dasharray="4 5"/>
+      <text x="262" y="262" text-anchor="middle" font-size="16" fill="#bababa">训练前：乱撞</text>
+      <text x="359" y="330" text-anchor="middle" font-size="24" font-weight="600" fill="#f2f2f2">训练</text>
+      <text x="359" y="360" text-anchor="middle" font-size="17" fill="#e0e0e0">看它一点点变聪明</text>
+      <text x="359" y="388" text-anchor="middle" font-size="15" fill="#bababa">这就是矿工在工作</text>
     </g>
+    <path class="dr" pathLength="1" style="--d:.35s;--t:.5s" d="M330 200L346 186 362 176 378 160 394 148" fill="none" stroke="#e9f4a4" stroke-width="2.5"/>
+    <g fill="#3a3a3a">
+      <circle class="p" style="--d:.35s" cx="330" cy="200" r="4"/><circle class="p" style="--d:.45s" cx="346" cy="186" r="4"/><circle class="p" style="--d:.55s" cx="362" cy="176" r="4"/><circle class="p" style="--d:.65s" cx="378" cy="160" r="4"/><circle class="p" style="--d:.75s" cx="394" cy="148" r="4" fill="#e9f4a4"/>
+    </g>
+    <foreignObject x="386.2" y="75.5" width="141.6" height="139.1"><span class="pet3d train" data-look="lime" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="-10" data-pitch="8"><svg viewBox="386.2 75.5 141.6 139.1" aria-hidden="true"><use class="fo" style="--d:.7s;--t:.25s" href="#petA" x="398" y="96" width="118" height="114"/><use class="p" style="--d:.75s;--t:.5s" href="#petA2" x="398" y="96" width="118" height="114"/></svg></span></foreignObject>
+    <path class="p" style="--d:.95s" d="M500 96l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#e9f4a4"/>
+    <g class="f" style="--d:.9s">
+      <text x="448" y="252" text-anchor="middle" font-size="16" fill="#e9f4a4">训练后：</text>
+      <text x="448" y="274" text-anchor="middle" font-size="16" fill="#e9f4a4">会追、会推、会躲</text>
+    </g>
+
+    <!-- panel 3: arena -->
+    <g class="r" style="--d:.45s">
+      <rect x="538" y="0" width="210" height="290" rx="18" fill="#000" stroke="#262626" stroke-width="1.5"/>
+      <circle cx="564" cy="26" r="14" fill="#e0e0e0"/><text x="564" y="32" font-size="16" font-weight="700" text-anchor="middle" fill="#000">3</text>
+      <ellipse cx="643" cy="214" rx="96" ry="30" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
+      <ellipse cx="643" cy="211" rx="78" ry="22" fill="none" stroke="#e9f4a4" stroke-width="2.5" opacity=".7"/>
+      <foreignObject x="550.8" y="112.0" width="110.4" height="108.6"><span class="pet3d jig" data-look="lime" data-kind="pet" data-expr="focus" data-pose="push" data-yaw="30" data-pitch="8"><svg viewBox="550.8 112.0 110.4 108.6" aria-hidden="true"><use href="#petA2" x="560" y="128" width="92" height="89"/></svg></span></foreignObject>
+      <foreignObject x="625.2" y="118.7" width="105.6" height="103.7"><span class="pet3d jig rev" data-look="blue" data-kind="pet" data-expr="focus" data-pose="push" data-yaw="-30" data-pitch="8"><svg viewBox="625.2 118.7 105.6 103.7" aria-hidden="true"><g transform="matrix(-1 0 0 1 1308 0)"><use href="#petB" x="586" y="134" width="88" height="85"/></g></svg></span></foreignObject>
+      <g stroke="#f2f2f2" stroke-width="3" stroke-linecap="round"><path d="M640 120l4-12M652 126l10-6M630 124l-6-8"/></g>
+      <text x="643" y="330" text-anchor="middle" font-size="24" font-weight="600" fill="#f2f2f2">上擂台</text>
+      <text x="643" y="360" text-anchor="middle" font-size="17" fill="#e0e0e0">把对手推出圈</text>
+      <text x="643" y="388" text-anchor="middle" font-size="15" fill="#bababa">开局由区块哈希决定</text>
+    </g>
+
+    <!-- panel 4: referee replays -->
+    <g class="r" style="--d:.65s">
+      <rect x="762" y="0" width="200" height="290" rx="18" fill="#000" stroke="#262626" stroke-width="1.5"/>
+      <circle cx="788" cy="26" r="14" fill="#e0e0e0"/><text x="788" y="32" font-size="16" font-weight="700" text-anchor="middle" fill="#000">4</text>
+      <foreignObject x="760.4" y="115.3" width="115.2" height="113.5"><span class="pet3d" data-look="grey" data-kind="referee" data-expr="focus" data-pose="idle" data-yaw="20" data-pitch="8"><svg viewBox="760.4 115.3 115.2 113.5" aria-hidden="true"><use href="#ref" x="770" y="132" width="96" height="93"/></svg></span></foreignObject>
+      <rect x="866" y="80" width="84" height="132" rx="6" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
+      <g fill="#000"><rect x="872" y="88" width="8" height="8" rx="2"/><rect x="872" y="112" width="8" height="8" rx="2"/><rect x="872" y="136" width="8" height="8" rx="2"/><rect x="872" y="160" width="8" height="8" rx="2"/><rect x="872" y="184" width="8" height="8" rx="2"/>
+        <rect x="936" y="88" width="8" height="8" rx="2"/><rect x="936" y="112" width="8" height="8" rx="2"/><rect x="936" y="136" width="8" height="8" rx="2"/><rect x="936" y="160" width="8" height="8" rx="2"/><rect x="936" y="184" width="8" height="8" rx="2"/></g>
+      <g fill="#262626"><rect x="886" y="88" width="44" height="34" rx="3"/><rect x="886" y="129" width="44" height="34" rx="3"/><rect x="886" y="170" width="44" height="34" rx="3"/></g>
+      <g fill="#e9f4a4"><circle cx="900" cy="108" r="6"/><circle cx="903" cy="149" r="6"/><circle cx="907" cy="190" r="6"/></g>
+      <g fill="#4257f5"><circle cx="918" cy="104" r="6"/><circle cx="920" cy="146" r="6"/><circle cx="923" cy="187" r="6"/></g>
+      <text x="862" y="270" text-anchor="middle" font-size="16" fill="#5ba87e">逐帧重放，结果一致</text>
+      <text x="862" y="330" text-anchor="middle" font-size="24" font-weight="600" fill="#f2f2f2">裁判重放确认</text>
+      <text x="862" y="360" text-anchor="middle" font-size="17" fill="#e0e0e0">每一场都重放核对</text>
+      <text x="862" y="388" text-anchor="middle" font-size="15" fill="#bababa">裁判 = 验证者</text>
+    </g>
+    <g class="p" style="--d:.9s">
+      <circle cx="940" cy="226" r="16" fill="#5ba87e"/>
+      <path d="M932 226l6 6 10-12" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- panel 5: reward -->
+    <g class="r" style="--d:.85s">
+      <rect x="976" y="0" width="160" height="290" rx="18" fill="#000" stroke="#262626" stroke-width="1.5"/>
+      <circle cx="1002" cy="26" r="14" fill="#e0e0e0"/><text x="1002" y="32" font-size="16" font-weight="700" text-anchor="middle" fill="#000">5</text>
+      <foreignObject x="995.4" y="57.1" width="103.2" height="101.3"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="happy" data-pose="cheer" data-yaw="0" data-pitch="8"><svg viewBox="995.4 57.1 103.2 101.3" aria-hidden="true"><use class="squish late" href="#petA2" x="1004" y="72" width="86" height="83"/></svg></span></foreignObject>
+      <text x="1056" y="330" text-anchor="middle" font-size="24" font-weight="600" fill="#f2f2f2">领奖励</text>
+      <text x="1056" y="360" text-anchor="middle" font-size="17" fill="#e0e0e0">赢了拿 pbUSD</text>
+      <text x="1056" y="388" text-anchor="middle" font-size="15" fill="#bababa">排放和赞助奖池</text>
+    </g>
+    <use class="p" style="--d:.95s" href="#coin" x="1016" y="184" width="44" height="44"/>
+    <use class="p" style="--d:1.03s" href="#coin" x="1050" y="196" width="44" height="44"/>
+    <use class="p" style="--d:1.11s" href="#coin" x="1030" y="150" width="44" height="44"/>
+    <g class="p" style="--d:1.1s"><path class="tw" d="M1100 80l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#e9f4a4"/></g>
+
+    <!-- the strip plays left to right: chevrons light up as a dot travels through them -->
     <g fill="#e9f4a4">
-      <path d="M182 139l10 6-10 6z"/><path d="M526 139l10 6-10 6z"/><path d="M750 139l10 6-10 6z"/><path d="M964 139l10 6-10 6z"/>
+      <path class="p" style="--d:.24s" d="M182 139l10 6-10 6z"/><path class="p" style="--d:.56s" d="M526 139l10 6-10 6z"/><path class="p" style="--d:.78s" d="M750 139l10 6-10 6z"/><path class="p" style="--d:.98s" d="M964 139l10 6-10 6z"/>
     </g>
-
-    <!-- 1 hatch -->
-    <path d="M46 92C42 74 60 62 72 72L82 60 92 74 104 64 114 78C126 70 140 86 132 100Z" fill="#f2f2f2" stroke="#000" stroke-width="2" transform="rotate(-18 90 80)"/>
-    <use href="#petA" x="36" y="110" width="108" height="104"/>
-    <path d="M34 168L48 182 60 168 74 184 88 168 102 184 116 168 130 182 146 168C150 212 128 238 90 238C52 238 30 212 34 168Z" fill="#f2f2f2" stroke="#000" stroke-width="2"/>
-    <path d="M70 210l8 8M100 202l-6 10" stroke="#bababa" stroke-width="2" stroke-linecap="round"/>
-
-    <!-- 2 train: before -> after -->
-    <g transform="rotate(-14 270 190)"><use href="#petA" x="214" y="128" width="100" height="97"/></g>
-    <text x="228" y="110" font-size="24" font-weight="700" fill="#d15168">?</text>
-    <text x="300" y="98" font-size="20" font-weight="700" fill="#d15168">?</text>
-    <path d="M200 236q30-14 60 4" fill="none" stroke="#3a3a3a" stroke-width="2" stroke-dasharray="4 5"/>
-    <g fill="#3a3a3a"><circle cx="330" cy="200" r="4"/><circle cx="346" cy="186" r="4"/><circle cx="362" cy="176" r="4"/><circle cx="378" cy="160" r="4"/><circle cx="394" cy="148" r="4" fill="#e9f4a4"/></g>
-    <path d="M330 200L346 186 362 176 378 160 394 148" fill="none" stroke="#e9f4a4" stroke-width="2.5"/>
-    <use href="#petA2" x="398" y="96" width="118" height="114"/>
-    <path d="M500 96l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#e9f4a4"/>
-    <text x="262" y="262" text-anchor="middle" font-size="16" fill="#bababa">训练前：乱撞</text>
-    <text x="448" y="252" text-anchor="middle" font-size="16" fill="#e9f4a4">训练后：</text>
-    <text x="448" y="274" text-anchor="middle" font-size="16" fill="#e9f4a4">会追、会推、会躲</text>
-
-    <!-- 3 arena -->
-    <ellipse cx="643" cy="214" rx="96" ry="30" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
-    <ellipse cx="643" cy="211" rx="78" ry="22" fill="none" stroke="#e9f4a4" stroke-width="2.5" opacity=".7"/>
-    <use href="#petA2" x="560" y="128" width="92" height="89"/>
-    <g transform="matrix(-1 0 0 1 1308 0)"><use href="#petB" x="586" y="134" width="88" height="85"/></g>
-    <g stroke="#f2f2f2" stroke-width="3" stroke-linecap="round"><path d="M640 120l4-12M652 126l10-6M630 124l-6-8"/></g>
-
-    <!-- 4 referee replays -->
-    <use href="#ref" x="770" y="132" width="96" height="93"/>
-    <rect x="866" y="80" width="84" height="132" rx="6" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
-    <g fill="#000"><rect x="872" y="88" width="8" height="8" rx="2"/><rect x="872" y="112" width="8" height="8" rx="2"/><rect x="872" y="136" width="8" height="8" rx="2"/><rect x="872" y="160" width="8" height="8" rx="2"/><rect x="872" y="184" width="8" height="8" rx="2"/>
-      <rect x="936" y="88" width="8" height="8" rx="2"/><rect x="936" y="112" width="8" height="8" rx="2"/><rect x="936" y="136" width="8" height="8" rx="2"/><rect x="936" y="160" width="8" height="8" rx="2"/><rect x="936" y="184" width="8" height="8" rx="2"/></g>
-    <g fill="#262626"><rect x="886" y="88" width="44" height="34" rx="3"/><rect x="886" y="129" width="44" height="34" rx="3"/><rect x="886" y="170" width="44" height="34" rx="3"/></g>
-    <g fill="#e9f4a4"><circle cx="900" cy="108" r="6"/><circle cx="903" cy="149" r="6"/><circle cx="907" cy="190" r="6"/></g>
-    <g fill="#4257f5"><circle cx="918" cy="104" r="6"/><circle cx="920" cy="146" r="6"/><circle cx="923" cy="187" r="6"/></g>
-    <circle cx="940" cy="226" r="16" fill="#5ba87e"/>
-    <path d="M932 226l6 6 10-12" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="862" y="270" text-anchor="middle" font-size="16" fill="#5ba87e">逐帧重放，结果一致</text>
-
-    <!-- 5 reward -->
-    <use href="#coin" x="1016" y="184" width="44" height="44"/>
-    <use href="#coin" x="1050" y="196" width="44" height="44"/>
-    <use href="#coin" x="1030" y="150" width="44" height="44"/>
-    <use href="#petA2" x="1004" y="72" width="86" height="83"/>
-    <path d="M1100 80l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#e9f4a4"/>
-
-    <!-- captions -->
-    <g text-anchor="middle">
-      <g font-size="24" font-weight="600" fill="#f2f2f2">
-        <text x="90" y="330">孵化</text><text x="359" y="330">训练</text><text x="643" y="330">上擂台</text><text x="862" y="330">裁判重放确认</text><text x="1056" y="330">领奖励</text>
-      </g>
-      <g font-size="17" fill="#e0e0e0">
-        <text x="90" y="360">领一只新宠物</text><text x="359" y="360">看它一点点变聪明</text><text x="643" y="360">把对手推出圈</text><text x="862" y="360">每一场都重放核对</text><text x="1056" y="360">赢了拿 pbUSD</text>
-      </g>
-      <g font-size="15" fill="#bababa">
-        <text x="90" y="388">生成一个新大脑</text><text x="359" y="388">这就是矿工在工作</text><text x="643" y="388">开局由区块哈希决定</text><text x="862" y="388">裁判 = 验证者</text><text x="1056" y="388">排放和赞助奖池</text>
-      </g>
-    </g>
+    <circle class="travel" cx="0" cy="0" r="6" fill="#e9f4a4"/>
   </svg>
 </section>
 
@@ -407,116 +589,181 @@ p { margin: 0; }
 <section id="s4" aria-label="机制闭环图">
   <p class="topic"><b>4</b>机制闭环图</p>
   <h2 style="font-size:32px">聪明的大脑赢得多，赢得多就分得多，每一轮都这样转。</h2>
-  <svg width="1136" height="530" viewBox="0 0 1136 530" role="img" aria-labelledby="loopT loopD">
+  <svg class="loop" id="loop" width="1136" height="530" viewBox="0 0 1136 530" role="img" aria-labelledby="loopT loopD">
     <title id="loopT">机制闭环图</title>
     <desc id="loopD">左边是一轮闭环：本轮擂台赛（任务，随机种子来自区块哈希）到宠物的大脑（矿工的模型，一个小神经网络，主人用性格口令和技能卡调教，训练就是矿工的工作），到封口提交（先交大脑指纹，再公开大脑，commit-reveal），到裁判（验证者，所有大脑两两对战，逐帧确定性重放），到胜率排名写成权重，到发奖励（排放：矿工 41%、验证者 41%、子网所有者 18%），再回到下一轮。右边是钱：其他链的稳定币（BNB Chain、Base、Robinhood Chain）桥入，或法币充值经持牌伙伴，进储备池 1:1 铸出 pbUSD，在游戏里买训练能量和装扮，提现到任意链或法币，唯一收费 0.3%。每个动作都上链，免 gas。</desc>
 
-    <!-- loop nodes -->
-    <g fill="#000" stroke-width="2">
-      <rect x="0" y="0" width="220" height="120" rx="14" stroke="#f2f2f2"/>
-      <rect x="250" y="0" width="220" height="120" rx="14" stroke="#e9f4a4"/>
-      <rect x="500" y="0" width="220" height="120" rx="14" stroke="#f2f2f2"/>
-      <rect x="500" y="410" width="220" height="120" rx="14" stroke="#5ba87e"/>
-      <rect x="250" y="410" width="220" height="120" rx="14" stroke="#f2f2f2"/>
-      <rect x="0" y="410" width="220" height="120" rx="14" stroke="#e9f4a4"/>
+    <!-- centre picture: one round, every brain meets every brain -->
+    <g class="dimx">
+      <g class="f" style="--d:.15s">
+        <text x="360" y="168" text-anchor="middle" font-size="16" fill="#bababa">每一轮：所有宠物两两上擂台</text>
+        <ellipse cx="360" cy="330" rx="190" ry="50" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
+        <ellipse cx="360" cy="326" rx="152" ry="36" fill="none" stroke="#e9f4a4" stroke-width="2.5" opacity=".6"/>
+      </g>
+      <g class="hop" style="--d:.3s"><foreignObject x="217.0" y="173.3" width="156.0" height="153.7"><span class="pet3d pushA" data-look="lime" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="25" data-pitch="8"><svg viewBox="217.0 173.3 156.0 153.7" aria-hidden="true"><use href="#petA2" x="230" y="196" width="130" height="126"/></svg></span></foreignObject></g>
+      <g class="hop" style="--d:.42s"><g class="pushB">
+        <foreignObject x="357.4" y="178.0" width="151.2" height="148.8"><span class="pet3d" data-look="blue" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="-25" data-pitch="8"><svg viewBox="357.4 178.0 151.2 148.8" aria-hidden="true"><g transform="matrix(-1 0 0 1 860 0)"><use href="#petB" x="364" y="200" width="126" height="122"/></g></svg></span></foreignObject>
+        <g stroke="#f2f2f2" stroke-width="3" stroke-linecap="round"><path d="M356 200l4-14M370 208l12-6M344 204l-8-10"/></g>
+      </g></g>
     </g>
-    <g fill="none" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)">
-      <path d="M221 60H246"/>
-      <path d="M471 60H496"/>
-      <path d="M610 121V406"/>
-      <path d="M499 470H474"/>
-      <path d="M249 470H224"/>
-    </g>
-    <path d="M110 409V124" fill="none" stroke="#e9f4a4" stroke-width="3" marker-end="url(#ahl)"/>
-    <text x="122" y="262" font-size="18" font-weight="600" fill="#e9f4a4">回到</text>
-    <text x="122" y="286" font-size="18" font-weight="600" fill="#e9f4a4">下一轮</text>
-    <text x="622" y="262" font-size="15" fill="#bababa">公开的</text>
-    <text x="622" y="282" font-size="15" fill="#bababa">大脑交给裁判</text>
+
+    <!-- the token that keeps going round; it slips under each box and the box lights up -->
+    <circle class="token" cx="0" cy="0" r="8" fill="#e9f4a4" stroke="#000" stroke-width="2"/>
 
     <g font-size="15" fill="#bababa">
-      <text x="16" y="32"><tspan font-size="20" font-weight="600" fill="#f2f2f2">本轮擂台赛</tspan><tspan dx="8">任务</tspan></text>
-      <text x="16" y="58">随机种子来自区块哈希</text>
-      <text x="16" y="80">对手和起始位置都由它定</text>
-      <text x="16" y="102">谁也没法提前背答案</text>
-
-      <text x="266" y="32"><tspan font-size="20" font-weight="600" fill="#e9f4a4">宠物的大脑</tspan><tspan dx="8">矿工的模型</tspan></text>
-      <text x="266" y="58">一个小神经网络</text>
-      <text x="266" y="80">主人用口令和技能卡调教</text>
-      <text x="266" y="102">训练就是矿工的工作</text>
-
-      <text x="516" y="32"><tspan font-size="20" font-weight="600" fill="#f2f2f2">封口提交</tspan><tspan dx="8">commit-reveal</tspan></text>
-      <text x="516" y="58">先交大脑的指纹</text>
-      <text x="516" y="80">下一步才公开大脑</text>
-      <text x="516" y="102">别人抄不走</text>
-
-      <text x="516" y="442"><tspan font-size="20" font-weight="600" fill="#5ba87e">裁判</tspan><tspan dx="8">验证者</tspan></text>
-      <text x="516" y="468">所有大脑两两对战</text>
-      <text x="516" y="490">逐帧确定性重放</text>
-      <text x="516" y="512">同样输入，哪台机器都一样</text>
-
-      <text x="266" y="442"><tspan font-size="20" font-weight="600" fill="#f2f2f2">胜率排名</tspan><tspan dx="8">权重</tspan></text>
-      <text x="266" y="468">赢得越多，排得越高</text>
-      <text x="266" y="490">排名写成链上权重</text>
-      <text x="266" y="512">Yuma 共识汇总各裁判</text>
-
-      <text x="16" y="442"><tspan font-size="20" font-weight="600" fill="#e9f4a4">发奖励</tspan><tspan dx="8">排放</tspan></text>
+      <g class="st st1">
+        <g class="r" style="--d:.1s">
+          <rect x="0" y="0" width="220" height="120" rx="14" fill="#000" stroke="#f2f2f2" stroke-width="2"/>
+          <text x="16" y="32"><tspan font-size="20" font-weight="600" fill="#f2f2f2">本轮擂台赛</tspan><tspan dx="8">任务</tspan></text>
+          <text x="16" y="58">随机种子来自区块哈希</text>
+          <text x="16" y="80">对手和起始位置都由它定</text>
+          <text x="16" y="102">谁也没法提前背答案</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:.3s;--t:.2s" d="M221 60H246" fill="none" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="st st2">
+        <g class="r" style="--d:.42s">
+          <rect x="250" y="0" width="220" height="120" rx="14" fill="#000" stroke="#e9f4a4" stroke-width="2"/>
+          <text x="266" y="32"><tspan font-size="20" font-weight="600" fill="#e9f4a4">宠物的大脑</tspan><tspan dx="8">矿工的模型</tspan></text>
+          <text x="266" y="58">一个小神经网络</text>
+          <text x="266" y="80">主人用口令和技能卡调教</text>
+          <text x="266" y="102">训练就是矿工的工作</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:.62s;--t:.2s" d="M471 60H496" fill="none" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="st st3">
+        <g class="r" style="--d:.74s">
+          <rect x="500" y="0" width="220" height="120" rx="14" fill="#000" stroke="#f2f2f2" stroke-width="2"/>
+          <text x="516" y="32"><tspan font-size="20" font-weight="600" fill="#f2f2f2">封口提交</tspan><tspan dx="8">commit-reveal</tspan></text>
+          <text x="516" y="58">先交大脑的指纹</text>
+          <text x="516" y="80">下一步才公开大脑</text>
+          <text x="516" y="102">别人抄不走</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:.94s;--t:.35s" d="M610 121V406" fill="none" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+        <g class="f" style="--d:1.05s">
+          <text x="622" y="262">公开的</text>
+          <text x="622" y="282">大脑交给裁判</text>
+        </g>
+      </g>
+      <g class="st st4">
+        <g class="r" style="--d:1.22s">
+          <rect x="500" y="410" width="220" height="120" rx="14" fill="#000" stroke="#5ba87e" stroke-width="2"/>
+          <text x="516" y="442"><tspan font-size="20" font-weight="600" fill="#5ba87e">裁判</tspan><tspan dx="8">验证者</tspan></text>
+          <text x="516" y="468">所有大脑两两对战</text>
+          <text x="516" y="490">逐帧确定性重放</text>
+          <text x="516" y="512">同样输入，哪台机器都一样</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:1.42s;--t:.2s" d="M499 470H474" fill="none" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="st st5">
+        <g class="r" style="--d:1.54s">
+          <rect x="250" y="410" width="220" height="120" rx="14" fill="#000" stroke="#f2f2f2" stroke-width="2"/>
+          <text x="266" y="442"><tspan font-size="20" font-weight="600" fill="#f2f2f2">胜率排名</tspan><tspan dx="8">权重</tspan></text>
+          <text x="266" y="468">赢得越多，排得越高</text>
+          <text x="266" y="490">排名写成链上权重</text>
+          <text x="266" y="512">Yuma 共识汇总各裁判</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:1.74s;--t:.2s" d="M249 470H224" fill="none" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="st st6">
+        <g class="r" style="--d:1.86s">
+          <rect x="0" y="410" width="220" height="120" rx="14" fill="#000" stroke="#e9f4a4" stroke-width="2"/>
+          <text x="16" y="442"><tspan font-size="20" font-weight="600" fill="#e9f4a4">发奖励</tspan><tspan dx="8">排放</tspan></text>
+          <g font-size="15" fill="#e0e0e0">
+            <rect x="16" y="486" width="10" height="10" fill="#e9f4a4"/><text x="31" y="496">矿工 41%</text>
+            <rect x="104" y="486" width="10" height="10" fill="#4257f5"/><text x="119" y="496">验证者 41%</text>
+            <rect x="16" y="508" width="10" height="10" fill="#bababa"/><text x="31" y="518">子网所有者 18%</text>
+          </g>
+        </g>
+        <!-- 41 / 41 / 18 bar, 188 px wide; fills segment by segment -->
+        <rect class="sx" style="--d:1.98s;--t:.25s" x="16" y="456" width="77" height="18" fill="#e9f4a4"/>
+        <rect class="sx" style="--d:2.12s;--t:.25s" x="93" y="456" width="77" height="18" fill="#4257f5"/>
+        <rect class="sx" style="--d:2.26s;--t:.15s" x="170" y="456" width="34" height="18" fill="#bababa"/>
+        <path class="dr" pathLength="1" style="--d:2.06s;--t:.4s" d="M110 409V124" fill="none" stroke="#e9f4a4" stroke-width="3" marker-end="url(#ahl)"/>
+        <g class="f" style="--d:2.2s">
+          <text x="122" y="262" font-size="18" font-weight="600" fill="#e9f4a4">回到</text>
+          <text x="122" y="286" font-size="18" font-weight="600" fill="#e9f4a4">下一轮</text>
+        </g>
+      </g>
     </g>
-    <!-- 41 / 41 / 18 bar, 188 px wide -->
-    <rect x="16" y="456" width="77" height="18" fill="#e9f4a4"/>
-    <rect x="93" y="456" width="77" height="18" fill="#4257f5"/>
-    <rect x="170" y="456" width="34" height="18" fill="#bababa"/>
-    <g font-size="15" fill="#e0e0e0">
-      <rect x="16" y="486" width="10" height="10" fill="#e9f4a4"/><text x="31" y="496">矿工 41%</text>
-      <rect x="104" y="486" width="10" height="10" fill="#4257f5"/><text x="119" y="496">验证者 41%</text>
-      <rect x="16" y="508" width="10" height="10" fill="#bababa"/><text x="31" y="518">子网所有者 18%</text>
-    </g>
 
-    <!-- centre picture: one round, every brain meets every brain -->
-    <text x="360" y="168" text-anchor="middle" font-size="16" fill="#bababa">每一轮：所有宠物两两上擂台</text>
-    <ellipse cx="360" cy="330" rx="190" ry="50" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
-    <ellipse cx="360" cy="326" rx="152" ry="36" fill="none" stroke="#e9f4a4" stroke-width="2.5" opacity=".6"/>
-    <use href="#petA2" x="230" y="196" width="130" height="126"/>
-    <g transform="matrix(-1 0 0 1 860 0)"><use href="#petB" x="364" y="200" width="126" height="122"/></g>
-    <g stroke="#f2f2f2" stroke-width="3" stroke-linecap="round"><path d="M356 200l4-14M370 208l12-6M344 204l-8-10"/></g>
+    <!-- lights: ambient pings follow the token; .hl marks the stage the presenter is talking about -->
+    <g fill="none" stroke="#e9f4a4" stroke-width="3">
+      <rect class="pg" style="--pd:2.4s" x="0" y="0" width="220" height="120" rx="14"/>
+      <rect class="pg" style="--pd:3.06s" x="250" y="0" width="220" height="120" rx="14"/>
+      <rect class="pg" style="--pd:3.89s" x="500" y="0" width="220" height="120" rx="14"/>
+      <rect class="pg" style="--pd:5.4s" x="500" y="410" width="220" height="120" rx="14"/>
+      <rect class="pg" style="--pd:6.06s" x="250" y="410" width="220" height="120" rx="14"/>
+      <rect class="pg" style="--pd:6.89s" x="0" y="410" width="220" height="120" rx="14"/>
+      <rect class="hl hl1" x="-3" y="-3" width="226" height="126" rx="16"/>
+      <rect class="hl hl2" x="247" y="-3" width="226" height="126" rx="16"/>
+      <rect class="hl hl3" x="497" y="-3" width="226" height="126" rx="16"/>
+      <rect class="hl hl4" x="497" y="407" width="226" height="126" rx="16"/>
+      <rect class="hl hl5" x="247" y="407" width="226" height="126" rx="16"/>
+      <rect class="hl hl6" x="-3" y="407" width="226" height="126" rx="16"/>
+    </g>
 
     <!-- money side -->
-    <line x1="746" y1="0" x2="746" y2="530" stroke="#262626" stroke-width="1.5" stroke-dasharray="4 6"/>
-    <text x="770" y="22" font-size="20" font-weight="600" fill="#f2f2f2">钱怎么进出</text>
-    <text x="886" y="22" font-size="15" fill="#bababa">pbUSD 稳定币</text>
-    <text x="770" y="52" font-size="15" fill="#bababa">其他链的稳定币</text>
-    <text x="952" y="52" font-size="15" fill="#bababa">法币</text>
-    <g fill="#111" stroke="#3a3a3a" stroke-width="1.5">
-      <rect x="770" y="62" width="168" height="30" rx="15"/>
-      <rect x="770" y="98" width="168" height="30" rx="15"/>
-      <rect x="770" y="134" width="168" height="30" rx="15"/>
-      <rect x="952" y="62" width="184" height="102" rx="12"/>
+    <g class="dimx">
+      <line class="f" style="--d:.8s" x1="746" y1="0" x2="746" y2="530" stroke="#262626" stroke-width="1.5" stroke-dasharray="4 6"/>
+      <g class="f" style="--d:.85s">
+        <text x="770" y="22" font-size="20" font-weight="600" fill="#f2f2f2">钱怎么进出</text>
+        <text x="886" y="22" font-size="15" fill="#bababa">pbUSD 稳定币</text>
+        <text x="770" y="52" font-size="15" fill="#bababa">其他链的稳定币</text>
+        <text x="952" y="52" font-size="15" fill="#bababa">法币</text>
+      </g>
+      <!-- coins flowing: drawn first so the boxes hide them; they show in the gaps along the arrows -->
+      <g fill="#e9f4a4" stroke="#000" stroke-width="1.5">
+        <circle class="coinf" style="--cx:854px;--y0:160px;--y1:210px;--cd:2.6s" cx="0" cy="0" r="7"/>
+        <circle class="coinf" style="--cx:1044px;--y0:160px;--y1:210px;--cd:3s" cx="0" cy="0" r="7"/>
+        <circle class="coinf" style="--cx:953px;--y0:274px;--y1:320px;--cd:3.4s" cx="0" cy="0" r="7"/>
+        <circle class="coinf" style="--cx:953px;--y0:384px;--y1:430px;--cd:3.8s" cx="0" cy="0" r="7"/>
+      </g>
+      <g class="r" style="--d:.95s">
+        <rect x="770" y="62" width="168" height="30" rx="15" fill="#111" stroke="#3a3a3a" stroke-width="1.5"/>
+        <text x="854" y="82" font-size="15" fill="#f2f2f2" text-anchor="middle">BNB Chain</text>
+      </g>
+      <g class="r" style="--d:1.03s">
+        <rect x="770" y="98" width="168" height="30" rx="15" fill="#111" stroke="#3a3a3a" stroke-width="1.5"/>
+        <text x="854" y="118" font-size="15" fill="#f2f2f2" text-anchor="middle">Base</text>
+      </g>
+      <g class="r" style="--d:1.11s">
+        <rect x="770" y="134" width="168" height="30" rx="15" fill="#111" stroke="#3a3a3a" stroke-width="1.5"/>
+        <text x="854" y="154" font-size="15" fill="#f2f2f2" text-anchor="middle">Robinhood Chain</text>
+      </g>
+      <g class="r" style="--d:1.05s" font-size="15" text-anchor="middle">
+        <rect x="952" y="62" width="184" height="102" rx="12" fill="#111" stroke="#3a3a3a" stroke-width="1.5"/>
+        <text x="1044" y="94" font-size="18" font-weight="600" fill="#f2f2f2">法币充值</text>
+        <text x="1044" y="120" fill="#bababa">银行卡 / 手机支付</text>
+        <text x="1044" y="144" fill="#bababa">经持牌伙伴</text>
+      </g>
+      <g fill="none" stroke="#e9f4a4" stroke-width="2.5" marker-end="url(#ahl)">
+        <path class="dr" pathLength="1" style="--d:1.25s;--t:.25s" d="M854 166V200"/>
+        <path class="dr" pathLength="1" style="--d:1.25s;--t:.25s" d="M1044 166V200"/>
+        <path class="dr" pathLength="1" style="--d:1.62s;--t:.2s" d="M953 282V310"/>
+        <path class="dr" pathLength="1" style="--d:1.86s;--t:.2s" d="M953 392V420"/>
+      </g>
+      <g class="f" style="--d:1.3s">
+        <text x="864" y="190" font-size="15" fill="#e9f4a4">桥入</text>
+        <text x="1054" y="190" font-size="15" fill="#e9f4a4">充值</text>
+      </g>
+      <g class="r" style="--d:1.45s">
+        <rect x="770" y="204" width="366" height="76" rx="12" fill="#000" stroke="#e9f4a4" stroke-width="2"/>
+        <text x="953" y="234" text-anchor="middle" font-size="20" font-weight="600" fill="#e9f4a4">储备池</text>
+        <text x="953" y="262" text-anchor="middle" font-size="17" fill="#f2f2f2">1:1 铸出 pbUSD</text>
+      </g>
+      <g class="r" style="--d:1.7s">
+        <rect x="770" y="314" width="366" height="76" rx="12" fill="#000" stroke="#3a3a3a" stroke-width="2"/>
+        <text x="953" y="344" text-anchor="middle" font-size="18" font-weight="600" fill="#f2f2f2">在游戏里用 pbUSD</text>
+        <text x="953" y="372" text-anchor="middle" font-size="15" fill="#bababa">买训练能量、装扮；玩是免费的</text>
+      </g>
+      <g class="r" style="--d:1.94s">
+        <rect x="770" y="424" width="366" height="76" rx="12" fill="#000" stroke="#3a3a3a" stroke-width="2"/>
+        <text x="953" y="454" text-anchor="middle" font-size="18" font-weight="600" fill="#f2f2f2">提现到任意链或法币</text>
+        <text x="953" y="482" text-anchor="middle" font-size="17" fill="#e9f4a4">唯一收费 0.3%</text>
+      </g>
+      <text class="f" style="--d:2.1s" x="770" y="525" font-size="15" fill="#bababa">每个动作都上链，免 gas</text>
     </g>
-    <g font-size="15" fill="#f2f2f2" text-anchor="middle">
-      <text x="854" y="82">BNB Chain</text>
-      <text x="854" y="118">Base</text>
-      <text x="854" y="154">Robinhood Chain</text>
-      <text x="1044" y="94" font-size="18" font-weight="600">法币充值</text>
-      <text x="1044" y="120" fill="#bababa">银行卡 / 手机支付</text>
-      <text x="1044" y="144" fill="#bababa">经持牌伙伴</text>
-    </g>
-    <g fill="none" stroke="#e9f4a4" stroke-width="2.5" marker-end="url(#ahl)">
-      <path d="M854 166V200"/>
-      <path d="M1044 166V200"/>
-      <path d="M953 282V310"/>
-      <path d="M953 392V420"/>
-    </g>
-    <text x="864" y="190" font-size="15" fill="#e9f4a4">桥入</text>
-    <text x="1054" y="190" font-size="15" fill="#e9f4a4">充值</text>
-    <rect x="770" y="204" width="366" height="76" rx="12" fill="#000" stroke="#e9f4a4" stroke-width="2"/>
-    <text x="953" y="234" text-anchor="middle" font-size="20" font-weight="600" fill="#e9f4a4">储备池</text>
-    <text x="953" y="262" text-anchor="middle" font-size="17" fill="#f2f2f2">1:1 铸出 pbUSD</text>
-    <rect x="770" y="314" width="366" height="76" rx="12" fill="#000" stroke="#3a3a3a" stroke-width="2"/>
-    <text x="953" y="344" text-anchor="middle" font-size="18" font-weight="600" fill="#f2f2f2">在游戏里用 pbUSD</text>
-    <text x="953" y="372" text-anchor="middle" font-size="15" fill="#bababa">买训练能量、装扮；玩是免费的</text>
-    <rect x="770" y="424" width="366" height="76" rx="12" fill="#000" stroke="#3a3a3a" stroke-width="2"/>
-    <text x="953" y="454" text-anchor="middle" font-size="18" font-weight="600" fill="#f2f2f2">提现到任意链或法币</text>
-    <text x="953" y="482" text-anchor="middle" font-size="17" fill="#e9f4a4">唯一收费 0.3%</text>
-    <text x="770" y="525" font-size="15" fill="#bababa">每个动作都上链，免 gas</text>
   </svg>
 </section>
 
@@ -526,101 +773,129 @@ p { margin: 0; }
   <h2>想作弊？每一招都有对应的拆法。</h2>
   <div class="cheats grow">
 
-    <div class="cheat">
+    <div class="cheat r" style="--d:.05s">
       <svg viewBox="0 0 330 104" role="img" aria-label="宠物举着我赢了的牌子；裁判重放胶片，结果对不上，打叉作废">
-        <use href="#petA" x="6" y="30" width="72" height="70"/>
-        <path d="M70 44V18" stroke="#bababa" stroke-width="3"/>
-        <rect x="48" y="0" width="92" height="30" rx="6" fill="#111" stroke="#d15168" stroke-width="2"/>
-        <text x="94" y="21" text-anchor="middle" font-size="16" font-weight="600" fill="#d15168">我赢了！</text>
-        <path d="M150 60h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
-        <rect x="198" y="18" width="80" height="72" rx="6" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
-        <g fill="#262626"><rect x="210" y="26" width="56" height="26" rx="3"/><rect x="210" y="57" width="56" height="26" rx="3"/></g>
-        <g fill="#e9f4a4"><circle cx="226" cy="40" r="5"/><circle cx="222" cy="70" r="5"/></g>
-        <g fill="#4257f5"><circle cx="246" cy="38" r="5"/><circle cx="242" cy="70" r="5"/></g>
-        <circle cx="298" cy="54" r="16" fill="#d15168"/>
-        <path d="M291 47l14 14M305 47l-14 14" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+        <g class="p" style="--d:.2s">
+          <foreignObject x="-1.2" y="17.4" width="86.4" height="85.4"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="proud" data-pose="cheer" data-yaw="15" data-pitch="8"><svg viewBox="-1.2 17.4 86.4 85.4" aria-hidden="true"><use href="#petA" x="6" y="30" width="72" height="70"/></svg></span></foreignObject>
+          <path d="M70 44V18" stroke="#bababa" stroke-width="3"/>
+          <rect x="48" y="0" width="92" height="30" rx="6" fill="#111" stroke="#d15168" stroke-width="2"/>
+          <text x="94" y="21" text-anchor="middle" font-size="16" font-weight="600" fill="#d15168">我赢了！</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:.4s;--t:.2s" d="M150 60h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+        <g class="f" style="--d:.5s">
+          <rect x="198" y="18" width="80" height="72" rx="6" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
+          <g fill="#262626"><rect x="210" y="26" width="56" height="26" rx="3"/><rect x="210" y="57" width="56" height="26" rx="3"/></g>
+          <g fill="#e9f4a4"><circle cx="226" cy="40" r="5"/><circle cx="222" cy="70" r="5"/></g>
+          <g fill="#4257f5"><circle cx="246" cy="38" r="5"/><circle cx="242" cy="70" r="5"/></g>
+        </g>
+        <g class="stamp" style="--d:.62s">
+          <circle cx="298" cy="54" r="16" fill="#d15168"/>
+          <path d="M291 47l14 14M305 47l-14 14" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+        </g>
       </svg>
       <h3>假报战绩</h3>
       <p>裁判重放这一场，结果对不上就作废。</p>
     </div>
 
-    <div class="cheat">
+    <div class="cheat r" style="--d:.15s">
       <svg viewBox="0 0 330 104" role="img" aria-label="两个一模一样的大脑，后一个是抄的；封口的信封和自己的钥匙">
-        <use href="#brain" x="8" y="22" width="66" height="53" stroke="#e9f4a4"/>
-        <use href="#brain" x="78" y="22" width="66" height="53" stroke="#d15168" stroke-dasharray="5 4"/>
-        <text x="111" y="98" text-anchor="middle" font-size="15" fill="#d15168">抄来的</text>
-        <path d="M150 50h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
-        <rect x="196" y="22" width="80" height="56" rx="6" fill="#111" stroke="#bababa" stroke-width="2"/>
-        <path d="M196 26l40 28 40-28" fill="none" stroke="#bababa" stroke-width="2"/>
-        <circle cx="236" cy="56" r="11" fill="#e9f4a4" stroke="#000" stroke-width="1.5"/>
-        <circle cx="300" cy="40" r="10" fill="none" stroke="#5ba87e" stroke-width="3"/>
-        <path d="M300 50v32M300 70h9M300 78h7" stroke="#5ba87e" stroke-width="3" stroke-linecap="round"/>
+        <g class="p" style="--d:.3s">
+          <use href="#brain" x="8" y="22" width="66" height="53" stroke="#e9f4a4"/>
+          <use href="#brain" x="78" y="22" width="66" height="53" stroke="#d15168" stroke-dasharray="5 4"/>
+          <text x="111" y="98" text-anchor="middle" font-size="15" fill="#d15168">抄来的</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:.5s;--t:.2s" d="M150 50h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+        <g class="stamp" style="--d:.62s">
+          <rect x="196" y="22" width="80" height="56" rx="6" fill="#111" stroke="#bababa" stroke-width="2"/>
+          <path d="M196 26l40 28 40-28" fill="none" stroke="#bababa" stroke-width="2"/>
+          <circle cx="236" cy="56" r="11" fill="#e9f4a4" stroke="#000" stroke-width="1.5"/>
+        </g>
+        <g class="p" style="--d:.78s">
+          <circle cx="300" cy="40" r="10" fill="none" stroke="#5ba87e" stroke-width="3"/>
+          <path d="M300 50v32M300 70h9M300 78h7" stroke="#5ba87e" stroke-width="3" stroke-linecap="round"/>
+        </g>
       </svg>
       <h3>抄别人的大脑</h3>
       <p>先交封口指纹再公开，指纹绑定自己的密钥；后交的重复大脑不得分。</p>
     </div>
 
-    <div class="cheat">
+    <div class="cheat r" style="--d:.25s">
       <svg viewBox="0 0 330 104" role="img" aria-label="一本答案本；骰子和区块，代表每轮随机开局">
-        <rect x="30" y="12" width="76" height="84" rx="6" fill="#111" stroke="#d15168" stroke-width="2"/>
-        <path d="M44 12v84" stroke="#d15168" stroke-width="2"/>
-        <path d="M54 34h40M54 50h40M54 66h30" stroke="#3a3a3a" stroke-width="3" stroke-linecap="round"/>
-        <text x="74" y="88" text-anchor="middle" font-size="15" fill="#d15168">答案本</text>
-        <path d="M150 54h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
-        <rect x="196" y="26" width="52" height="52" rx="10" fill="#f2f2f2" transform="rotate(-10 222 52)"/>
-        <g fill="#000"><circle cx="210" cy="40" r="4.5"/><circle cx="222" cy="52" r="4.5"/><circle cx="234" cy="64" r="4.5"/></g>
-        <rect x="266" y="20" width="26" height="26" rx="4" fill="none" stroke="#e9f4a4" stroke-width="2.5"/>
-        <rect x="290" y="52" width="26" height="26" rx="4" fill="none" stroke="#e9f4a4" stroke-width="2.5"/>
-        <path d="M284 46l12 6" stroke="#e9f4a4" stroke-width="2.5"/>
+        <g class="p" style="--d:.4s">
+          <rect x="30" y="12" width="76" height="84" rx="6" fill="#111" stroke="#d15168" stroke-width="2"/>
+          <path d="M44 12v84" stroke="#d15168" stroke-width="2"/>
+          <path d="M54 34h40M54 50h40M54 66h30" stroke="#3a3a3a" stroke-width="3" stroke-linecap="round"/>
+          <text x="74" y="88" text-anchor="middle" font-size="15" fill="#d15168">答案本</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:.6s;--t:.2s" d="M150 54h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+        <g class="stamp" style="--d:.72s">
+          <rect x="196" y="26" width="52" height="52" rx="10" fill="#f2f2f2" transform="rotate(-10 222 52)"/>
+          <g fill="#000"><circle cx="210" cy="40" r="4.5"/><circle cx="222" cy="52" r="4.5"/><circle cx="234" cy="64" r="4.5"/></g>
+        </g>
+        <g class="p" style="--d:.86s">
+          <rect x="266" y="20" width="26" height="26" rx="4" fill="none" stroke="#e9f4a4" stroke-width="2.5"/>
+          <rect x="290" y="52" width="26" height="26" rx="4" fill="none" stroke="#e9f4a4" stroke-width="2.5"/>
+          <path d="M284 46l12 6" stroke="#e9f4a4" stroke-width="2.5"/>
+        </g>
       </svg>
       <h3>背答案</h3>
       <p>对手和起始位置每轮由区块哈希随机定。</p>
     </div>
 
-    <div class="cheat">
+    <div class="cheat r" style="--d:.35s">
       <svg viewBox="0 0 330 104" role="img" aria-label="打瞌睡的裁判；分红柱子往下掉">
-        <use href="#refz" x="20" y="18" width="86" height="83"/>
-        <text x="106" y="34" font-size="20" font-weight="700" fill="#d15168">z</text>
-        <text x="120" y="20" font-size="15" font-weight="700" fill="#d15168">z</text>
-        <path d="M150 60h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
-        <path d="M200 92h110" stroke="#3a3a3a" stroke-width="2"/>
-        <rect x="210" y="22" width="30" height="70" fill="#3a3a3a"/>
-        <rect x="254" y="58" width="30" height="34" fill="#d15168"/>
-        <path d="M296 26v40" stroke="#d15168" stroke-width="3" marker-end="url(#ah)"/>
+        <g class="p" style="--d:.5s">
+          <foreignObject x="11.4" y="3.1" width="103.2" height="101.3"><span class="pet3d" data-look="grey" data-kind="referee" data-expr="sleep" data-pose="idle" data-yaw="10" data-pitch="8"><svg viewBox="11.4 3.1 103.2 101.3" aria-hidden="true"><use href="#refz" x="20" y="18" width="86" height="83"/></svg></span></foreignObject>
+          <text x="106" y="34" font-size="20" font-weight="700" fill="#d15168">z</text>
+          <text x="120" y="20" font-size="15" font-weight="700" fill="#d15168">z</text>
+        </g>
+        <path class="dr" pathLength="1" style="--d:.7s;--t:.2s" d="M150 60h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+        <g class="f" style="--d:.8s">
+          <path d="M200 92h110" stroke="#3a3a3a" stroke-width="2"/>
+          <rect x="210" y="22" width="30" height="70" fill="#3a3a3a"/>
+        </g>
+        <rect class="stamp" style="--d:.88s" x="254" y="58" width="30" height="34" fill="#d15168"/>
+        <path class="dr" pathLength="1" style="--d:.95s;--t:.25s" d="M296 26v40" stroke="#d15168" stroke-width="3" marker-end="url(#ah)"/>
       </svg>
       <h3>裁判偷懒不重放</h3>
       <p>结果偏离其他裁判的共识，分红下降（Yuma 共识）。</p>
     </div>
 
-    <div class="cheat">
+    <div class="cheat r" style="--d:.45s">
       <svg viewBox="0 0 330 104" role="img" aria-label="一群一模一样的小号宠物；一枚奖励被平分成几份">
-        <use href="#petA" x="4" y="44" width="54" height="52"/>
-        <use href="#petA" x="40" y="24" width="54" height="52"/>
-        <use href="#petA" x="76" y="44" width="54" height="52"/>
-        <path d="M150 60h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
-        <circle cx="250" cy="54" r="38" fill="#e9f4a4" stroke="#000" stroke-width="2"/>
-        <path d="M250 16v76M212 54h76" stroke="#000" stroke-width="3"/>
-        <text x="250" y="102" text-anchor="middle" font-size="15" fill="#bababa">总数不变</text>
+        <g class="p" style="--d:.6s"><foreignObject x="-1.4" y="34.6" width="64.8" height="63.4"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="clumsy" data-pose="idle" data-yaw="0" data-pitch="8"><svg viewBox="-1.4 34.6 64.8 63.4" aria-hidden="true"><use href="#petA" x="4" y="44" width="54" height="52"/></svg></span></foreignObject></g>
+        <g class="p" style="--d:.66s"><foreignObject x="34.6" y="14.6" width="64.8" height="63.4"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="clumsy" data-pose="idle" data-yaw="0" data-pitch="8"><svg viewBox="34.6 14.6 64.8 63.4" aria-hidden="true"><use href="#petA" x="40" y="24" width="54" height="52"/></svg></span></foreignObject></g>
+        <g class="p" style="--d:.72s"><foreignObject x="70.6" y="34.6" width="64.8" height="63.4"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="clumsy" data-pose="idle" data-yaw="0" data-pitch="8"><svg viewBox="70.6 34.6 64.8 63.4" aria-hidden="true"><use href="#petA" x="76" y="44" width="54" height="52"/></svg></span></foreignObject></g>
+        <path class="dr" pathLength="1" style="--d:.8s;--t:.2s" d="M150 60h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+        <g class="stamp" style="--d:.92s">
+          <circle cx="250" cy="54" r="38" fill="#e9f4a4" stroke="#000" stroke-width="2"/>
+          <path d="M250 16v76M212 54h76" stroke="#000" stroke-width="3"/>
+        </g>
+        <text class="f" style="--d:1s" x="250" y="102" text-anchor="middle" font-size="15" fill="#bababa">总数不变</text>
       </svg>
       <h3>开很多小号</h3>
       <p>一模一样的大脑平分奖励，不会多拿。</p>
     </div>
 
-    <div class="cheat risk">
+    <div class="cheat risk r" style="--d:.55s">
       <svg viewBox="0 0 330 104" role="img" aria-label="两只宠物私下约好让赛；循环赛里每只都要和其他每只打">
-        <use href="#petA" x="4" y="30" width="70" height="68"/>
-        <g transform="matrix(-1 0 0 1 192 0)"><use href="#petB" x="58" y="30" width="70" height="68"/></g>
-        <text x="66" y="22" text-anchor="middle" font-size="16" font-weight="600" fill="#d15168">嘘，让我赢</text>
-        <path d="M150 60h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
-        <g stroke="#3a3a3a" stroke-width="2">
-          <path d="M250 12L292 42 276 92 224 92 208 42Z M250 12L276 92 M250 12L224 92 M292 42L224 92 M292 42L208 42 M276 92L208 42"/>
+        <g class="p" style="--d:.7s">
+          <foreignObject x="-3.0" y="17.8" width="84.0" height="83.0"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="happy" data-pose="idle" data-yaw="25" data-pitch="8"><svg viewBox="-3.0 17.8 84.0 83.0" aria-hidden="true"><use href="#petA" x="4" y="30" width="70" height="68"/></svg></span></foreignObject>
+          <foreignObject x="57.0" y="17.8" width="84.0" height="83.0"><span class="pet3d" data-look="blue" data-kind="pet" data-expr="happy" data-pose="idle" data-yaw="-25" data-pitch="8"><svg viewBox="57.0 17.8 84.0 83.0" aria-hidden="true"><g transform="matrix(-1 0 0 1 192 0)"><use href="#petB" x="58" y="30" width="70" height="68"/></g></svg></span></foreignObject>
+          <text x="66" y="22" text-anchor="middle" font-size="16" font-weight="600" fill="#d15168">嘘，让我赢</text>
         </g>
-        <g fill="#e0e0e0"><circle cx="250" cy="12" r="7"/><circle cx="292" cy="42" r="7"/><circle cx="276" cy="92" r="7"/><circle cx="224" cy="92" r="7"/><circle cx="208" cy="42" r="7"/></g>
-        <path d="M224 92L208 42" stroke="#d15168" stroke-width="3"/>
+        <path class="dr" pathLength="1" style="--d:.9s;--t:.2s" d="M150 60h30" stroke="#e0e0e0" stroke-width="2.5" marker-end="url(#ah)"/>
+        <g class="f" style="--d:1s"><g class="wob">
+          <g stroke="#3a3a3a" stroke-width="2">
+            <path d="M250 12L292 42 276 92 224 92 208 42Z M250 12L276 92 M250 12L224 92 M292 42L224 92 M292 42L208 42 M276 92L208 42"/>
+          </g>
+          <g fill="#e0e0e0"><circle cx="250" cy="12" r="7"/><circle cx="292" cy="42" r="7"/><circle cx="276" cy="92" r="7"/><circle cx="224" cy="92" r="7"/><circle cx="208" cy="42" r="7"/></g>
+          <path class="flash" d="M224 92L208 42" stroke="#d15168" stroke-width="3"/>
+        </g></g>
       </svg>
       <h3>串通让赛</h3>
       <p>循环赛要打所有对手，单场让赛影响有限。</p>
-      <span class="note">这是残余风险：能压小，不能根除。</span>
+      <span class="note f" style="--d:1.1s">这是残余风险：能压小，不能根除。</span>
     </div>
 
   </div>
@@ -631,12 +906,12 @@ p { margin: 0; }
   <p class="topic"><b>6</b>角色与评估标准</p>
   <h2>三种人，一台笔记本就能参与。</h2>
   <div class="roles grow">
-    <div class="role">
+    <div class="role r" style="--d:.05s;--y:26px">
       <svg viewBox="0 0 345 150" role="img" aria-label="一台笔记本电脑，屏幕上是一个大脑，旁边是黄绿色宠物">
         <rect x="70" y="20" width="160" height="102" rx="8" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
         <path d="M50 128h200l-14 14H64z" fill="#3a3a3a"/>
-        <use href="#brain" x="116" y="42" width="70" height="56" stroke="#e9f4a4"/>
-        <use href="#petA2" x="232" y="54" width="94" height="91"/>
+        <g class="glow"><use class="p" style="--d:.35s" href="#brain" x="116" y="42" width="70" height="56" stroke="#e9f4a4"/></g>
+        <foreignObject x="222.6" y="37.6" width="112.8" height="111.0"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="-20" data-pitch="8"><svg viewBox="222.6 37.6 112.8 111.0" aria-hidden="true"><use class="squish" href="#petA2" x="232" y="54" width="94" height="91"/></svg></span></foreignObject>
       </svg>
       <h3>交大脑的人<span class="term">矿工 Miner</span></h3>
       <dl>
@@ -645,15 +920,18 @@ p { margin: 0; }
         <dt>算分</dt><dd>看循环赛胜率</dd>
       </dl>
     </div>
-    <div class="role">
+    <div class="role r" style="--d:.2s;--y:26px">
       <svg viewBox="0 0 345 150" role="img" aria-label="裁判拿着重放胶片，旁边有一个绿色对勾">
-        <use href="#ref" x="40" y="30" width="120" height="116"/>
+        <foreignObject x="28.0" y="9.1" width="144.0" height="141.5"><span class="pet3d" data-look="grey" data-kind="referee" data-expr="focus" data-pose="idle" data-yaw="20" data-pitch="8"><svg viewBox="28.0 9.1 144.0 141.5" aria-hidden="true"><use href="#ref" x="40" y="30" width="120" height="116"/></svg></span></foreignObject>
         <rect x="176" y="22" width="80" height="116" rx="6" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
         <g fill="#262626"><rect x="188" y="32" width="56" height="30" rx="3"/><rect x="188" y="68" width="56" height="30" rx="3"/><rect x="188" y="104" width="56" height="26" rx="3"/></g>
         <g fill="#e9f4a4"><circle cx="204" cy="48" r="5"/><circle cx="206" cy="84" r="5"/><circle cx="209" cy="117" r="5"/></g>
         <g fill="#4257f5"><circle cx="226" cy="45" r="5"/><circle cx="227" cy="82" r="5"/><circle cx="229" cy="115" r="5"/></g>
-        <circle cx="286" cy="80" r="20" fill="#5ba87e"/>
-        <path d="M276 80l7 7 13-14" fill="none" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect class="scrub" x="182" y="28" width="68" height="3" rx="1.5" fill="#e9f4a4"/>
+        <g class="p" style="--d:.6s">
+          <circle cx="286" cy="80" r="20" fill="#5ba87e"/>
+          <path d="M276 80l7 7 13-14" fill="none" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
       </svg>
       <h3>裁判<span class="term">验证者 Validator</span></h3>
       <dl>
@@ -662,14 +940,16 @@ p { margin: 0; }
         <dt>分红</dt><dd>结果是确定的，诚实裁判必然一致；偏离共识就少拿</dd>
       </dl>
     </div>
-    <div class="role">
+    <div class="role r" style="--d:.35s;--y:26px">
       <svg viewBox="0 0 345 150" role="img" aria-label="蓝色宠物头上是性格口令气泡勇往直前，手边两张技能卡冲撞和稳住">
-        <use href="#petB" x="30" y="40" width="110" height="106"/>
-        <rect x="120" y="10" width="140" height="40" rx="20" fill="#f2f2f2"/>
-        <path d="M134 46l-10 14 22-12z" fill="#f2f2f2"/>
-        <text x="190" y="36" text-anchor="middle" font-size="17" font-weight="600" fill="#000">勇往直前！</text>
-        <g transform="rotate(-6 200 104)"><rect x="160" y="70" width="64" height="76" rx="8" fill="#000" stroke="#e9f4a4" stroke-width="2"/><text x="192" y="114" text-anchor="middle" font-size="17" fill="#e9f4a4">冲撞</text></g>
-        <g transform="rotate(6 270 104)"><rect x="236" y="70" width="64" height="76" rx="8" fill="#000" stroke="#e9f4a4" stroke-width="2"/><text x="268" y="114" text-anchor="middle" font-size="17" fill="#e9f4a4">稳住</text></g>
+        <foreignObject x="19.0" y="20.9" width="132.0" height="129.3"><span class="pet3d" data-look="blue" data-kind="pet" data-expr="proud" data-pose="idle" data-yaw="15" data-pitch="8"><svg viewBox="19.0 20.9 132.0 129.3" aria-hidden="true"><use class="squish late" href="#petB" x="30" y="40" width="110" height="106"/></svg></span></foreignObject>
+        <g class="p" style="--d:.6s">
+          <rect x="120" y="10" width="140" height="40" rx="20" fill="#f2f2f2"/>
+          <path d="M134 46l-10 14 22-12z" fill="#f2f2f2"/>
+          <text x="190" y="36" text-anchor="middle" font-size="17" font-weight="600" fill="#000">勇往直前！</text>
+        </g>
+        <g class="r" style="--d:.7s;--y:30px"><g transform="rotate(-6 200 104)"><rect x="160" y="70" width="64" height="76" rx="8" fill="#000" stroke="#e9f4a4" stroke-width="2"/><text x="192" y="114" text-anchor="middle" font-size="17" fill="#e9f4a4">冲撞</text></g></g>
+        <g class="r" style="--d:.8s;--y:30px"><g transform="rotate(6 270 104)"><rect x="236" y="70" width="64" height="76" rx="8" fill="#000" stroke="#e9f4a4" stroke-width="2"/><text x="268" y="114" text-anchor="middle" font-size="17" fill="#e9f4a4">稳住</text></g></g>
       </svg>
       <h3>玩家<span class="term">宠物的主人</span></h3>
       <dl>
@@ -680,10 +960,10 @@ p { margin: 0; }
     </div>
   </div>
   <div class="metrics">
-    <p>评估标准</p>
-    <div class="metric"><b>胜率</b><span>谁的大脑更聪明，看循环赛赢了多少</span></div>
-    <div class="metric"><b>可重放率<em>100%</em></b><span>每一场都能重放出同一个结果</span></div>
-    <div class="metric"><b>验证者一致率</b><span>裁判之间算出来对不对得上</span></div>
+    <p class="f" style="--d:.75s">评估标准</p>
+    <div class="metric r" style="--d:.85s"><b>胜率</b><span>谁的大脑更聪明，看循环赛赢了多少</span></div>
+    <div class="metric r" style="--d:.95s"><b>可重放率<em class="p" style="--d:1.15s">100%</em></b><span>每一场都能重放出同一个结果</span></div>
+    <div class="metric r" style="--d:1.05s"><b>验证者一致率</b><span>裁判之间算出来对不对得上</span></div>
   </div>
 </section>
 
@@ -692,44 +972,48 @@ p { margin: 0; }
   <p class="topic"><b>7</b>商业模式与落地</p>
   <h2>玩是免费的；想练得快的玩家和出奖池的品牌来买单。</h2>
   <div class="payers grow">
-    <div class="payer">
+    <div class="payer r" style="--d:.05s;--y:24px">
       <svg viewBox="0 0 345 132" role="img" aria-label="黄绿色宠物旁边有一个闪电能量和一个蝴蝶结装扮">
-        <use href="#petA2" x="70" y="14" width="118" height="114"/>
-        <path d="M246 18l-26 50h22l-12 46 36-60h-22l14-36z" fill="#e9f4a4" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
+        <foreignObject x="58.2" y="-6.5" width="141.6" height="139.1"><span class="pet3d" data-look="lime" data-kind="pet" data-expr="happy" data-pose="idle" data-yaw="15" data-pitch="8"><svg viewBox="58.2 -6.5 141.6 139.1" aria-hidden="true"><use class="squish" href="#petA2" x="70" y="14" width="118" height="114"/></svg></span></foreignObject>
+        <g class="p" style="--d:.35s"><path class="flick" d="M246 18l-26 50h22l-12 46 36-60h-22l14-36z" fill="#e9f4a4" stroke="#000" stroke-width="2" stroke-linejoin="round"/></g>
       </svg>
       <h3>玩家</h3>
       <p>免费玩。想练得更快、打扮得更好看，就用 pbUSD 买训练能量和装扮。</p>
     </div>
-    <div class="payer">
+    <div class="payer r" style="--d:.2s;--y:24px">
       <svg viewBox="0 0 345 132" role="img" aria-label="一个奖杯和一堆 pbUSD 硬币">
-        <path d="M120 16h80v34c0 26-18 42-40 42s-40-16-40-42z" fill="#e9f4a4" stroke="#000" stroke-width="2"/>
-        <path d="M120 28H98c0 22 12 32 24 32M200 28h22c0 22-12 32-24 32" fill="none" stroke="#e9f4a4" stroke-width="5"/>
-        <rect x="150" y="92" width="20" height="14" fill="#e9f4a4"/>
-        <rect x="128" y="106" width="64" height="16" rx="4" fill="#e9f4a4"/>
-        <use href="#coin" x="214" y="86" width="38" height="38"/>
-        <use href="#coin" x="240" y="90" width="38" height="38"/>
-        <use href="#coin" x="226" y="62" width="38" height="38"/>
+        <g class="p" style="--d:.3s">
+          <path d="M120 16h80v34c0 26-18 42-40 42s-40-16-40-42z" fill="#e9f4a4" stroke="#000" stroke-width="2"/>
+          <path d="M120 28H98c0 22 12 32 24 32M200 28h22c0 22-12 32-24 32" fill="none" stroke="#e9f4a4" stroke-width="5"/>
+          <rect x="150" y="92" width="20" height="14" fill="#e9f4a4"/>
+          <rect x="128" y="106" width="64" height="16" rx="4" fill="#e9f4a4"/>
+        </g>
+        <use class="p" style="--d:.5s" href="#coin" x="214" y="86" width="38" height="38"/>
+        <use class="p" style="--d:.58s" href="#coin" x="240" y="90" width="38" height="38"/>
+        <use class="p" style="--d:.66s" href="#coin" x="226" y="62" width="38" height="38"/>
       </svg>
       <h3>赞助方、品牌</h3>
       <p>出奖池、办比赛，让大家在擂台上看到自己的名字。</p>
     </div>
-    <div class="payer later">
+    <div class="payer later r" style="--d:.35s;--y:24px">
       <svg viewBox="0 0 345 132" role="img" aria-label="一个擂台，上面站着一个由线框画成的、还没来的参赛者">
         <ellipse cx="172" cy="104" rx="130" ry="24" fill="#111" stroke="#3a3a3a" stroke-width="2"/>
-        <use href="#petB" x="70" y="18" width="90" height="87"/>
-        <path d="M232 26C258 26 274 48 274 72C274 92 258 98 232 98C206 98 190 92 190 72C190 48 206 26 232 26Z" fill="none" stroke="#bababa" stroke-width="2.5" stroke-dasharray="6 5"/>
-        <text x="232" y="78" text-anchor="middle" font-size="26" font-weight="600" fill="#bababa">?</text>
+        <foreignObject x="61.0" y="2.3" width="108.0" height="106.1"><span class="pet3d" data-look="blue" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="25" data-pitch="8"><svg viewBox="61.0 2.3 108.0 106.1" aria-hidden="true"><use class="squish late" href="#petB" x="70" y="18" width="90" height="87"/></svg></span></foreignObject>
+        <g class="f" style="--d:.6s">
+          <path class="march" d="M232 26C258 26 274 48 274 72C274 92 258 98 232 98C206 98 190 92 190 72C190 48 206 26 232 26Z" fill="none" stroke="#bababa" stroke-width="2.5" stroke-dasharray="6 5"/>
+          <text x="232" y="78" text-anchor="middle" font-size="26" font-weight="600" fill="#bababa">?</text>
+        </g>
       </svg>
       <h3>其他子网和 AI 团队<span class="term">未来</span></h3>
       <p>把擂台当成小型 AI 的公开测评场，拿自己的模型来比一比。</p>
     </div>
   </div>
   <div class="rev">
-    <p>收入从哪来</p>
-    <p><b>0.3%</b><span>提现或兑换时收取，玩家唯一要付的费用</span></p>
-    <p><b>能量分成</b><span>训练能量销售的一部分进子网公共资金</span></p>
+    <p class="f" style="--d:.6s">收入从哪来</p>
+    <p class="r" style="--d:.68s"><b>0.3%</b><span>提现或兑换时收取，玩家唯一要付的费用</span></p>
+    <p class="r" style="--d:.78s"><b>能量分成</b><span>训练能量销售的一部分进子网公共资金</span></p>
   </div>
-  <p class="risk-line">法币充值与可提现奖励需要持牌伙伴和各地法律审查；奖励来自排放和赞助奖池，不来自玩家互相下注。</p>
+  <p class="risk-line f" style="--d:.9s">法币充值与可提现奖励需要持牌伙伴和各地法律审查；奖励来自排放和赞助奖池，不来自玩家互相下注。</p>
 </section>
 
 <!-- 8 roadmap -->
@@ -739,41 +1023,42 @@ p { margin: 0; }
   <div class="road grow">
     <svg viewBox="0 0 1136 300" role="img" aria-labelledby="roadT">
       <title id="roadT">五步路线：游戏上线（静态站，零成本，现在）、本地链子网联调（进行中）、测试网、接入持牌法币伙伴、主网（需要 TAO）</title>
-      <path d="M60 170H1076" stroke="#3a3a3a" stroke-width="4" stroke-linecap="round"/>
-      <path d="M60 170H340" stroke="#5ba87e" stroke-width="4" stroke-linecap="round"/>
-      <path d="M340 170H560" stroke="#5ba87e" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round"/>
-      <use href="#petA2" x="22" y="56" width="104" height="100"/>
+      <path class="dr" pathLength="1" style="--d:.05s;--t:.9s" d="M60 170H1076" stroke="#3a3a3a" stroke-width="4" stroke-linecap="round"/>
+      <path class="dr" pathLength="1" style="--d:.1s;--t:.3s" d="M60 170H340" stroke="#5ba87e" stroke-width="4" stroke-linecap="round"/>
+      <path class="f" style="--d:.35s" d="M340 170H560" stroke="#5ba87e" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round"/>
+      <circle class="ringp" cx="320" cy="170" r="14" fill="none" stroke="#5ba87e" stroke-width="2"/>
       <g stroke-width="3">
-        <circle cx="74" cy="170" r="14" fill="#5ba87e" stroke="#5ba87e"/>
-        <circle cx="320" cy="170" r="14" fill="#000" stroke="#5ba87e"/>
-        <circle cx="566" cy="170" r="14" fill="#000" stroke="#bababa"/>
-        <circle cx="812" cy="170" r="14" fill="#000" stroke="#bababa"/>
-        <circle cx="1058" cy="170" r="14" fill="#e9f4a4" stroke="#e9f4a4"/>
+        <circle class="p" style="--d:.1s" cx="74" cy="170" r="14" fill="#5ba87e" stroke="#5ba87e"/>
+        <circle class="p" style="--d:.3s" cx="320" cy="170" r="14" fill="#000" stroke="#5ba87e"/>
+        <circle class="p" style="--d:.5s" cx="566" cy="170" r="14" fill="#000" stroke="#bababa"/>
+        <circle class="p" style="--d:.7s" cx="812" cy="170" r="14" fill="#000" stroke="#bababa"/>
+        <circle class="p" style="--d:.9s" cx="1058" cy="170" r="14" fill="#e9f4a4" stroke="#e9f4a4"/>
       </g>
-      <path d="M320 170m-6 0a6 6 0 0 1 12 0" fill="#5ba87e"/>
+      <path class="p" style="--d:.36s" d="M320 170m-6 0a6 6 0 0 1 12 0" fill="#5ba87e"/>
+      <foreignObject x="11.6" y="38.0" width="124.8" height="122.0"><span class="pet3d hopIn" data-look="lime" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="20" data-pitch="8"><svg viewBox="11.6 38.0 124.8 122.0" aria-hidden="true"><use class="squish" href="#petA2" x="22" y="56" width="104" height="100"/></svg></span></foreignObject>
       <g font-size="15" fill="#bababa">
-        <text x="74" y="40" text-anchor="middle" fill="#5ba87e" font-weight="600">现在</text>
-        <text x="320" y="140" text-anchor="middle" fill="#5ba87e" font-weight="600">进行中</text>
+        <text class="f" style="--d:1.1s" x="74" y="40" text-anchor="middle" fill="#5ba87e" font-weight="600">现在</text>
+        <g class="f" style="--d:.4s"><text class="pulse" x="320" y="140" text-anchor="middle" fill="#5ba87e" font-weight="600">进行中</text></g>
       </g>
       <g font-size="23" font-weight="600" fill="#f2f2f2" text-anchor="middle">
-        <text x="74" y="220" text-anchor="start" dx="-14">游戏上线</text>
-        <text x="320" y="220">本地链子网联调</text>
-        <text x="566" y="220">测试网</text>
-        <text x="812" y="220">接入持牌法币伙伴</text>
-        <text x="1058" y="220" text-anchor="end" dx="14">主网</text>
+        <text class="r" style="--d:.15s" x="74" y="220" text-anchor="start" dx="-14">游戏上线</text>
+        <text class="r" style="--d:.35s" x="320" y="220">本地链子网联调</text>
+        <text class="r" style="--d:.55s" x="566" y="220">测试网</text>
+        <text class="r" style="--d:.75s" x="812" y="220">接入持牌法币伙伴</text>
+        <text class="r" style="--d:.95s" x="1058" y="220" text-anchor="end" dx="14">主网</text>
       </g>
       <g font-size="16" fill="#bababa" text-anchor="middle">
-        <text x="60" y="248" text-anchor="start">静态站，零成本</text>
-        <text x="320" y="248">矿工和裁判代码</text>
-        <text x="566" y="248">Bittensor 测试网</text>
-        <text x="812" y="248">法币进出</text>
-        <text x="1072" y="248" text-anchor="end" fill="#e9f4a4">需要 TAO 注册子网</text>
+        <text class="f" style="--d:.2s" x="60" y="248" text-anchor="start">静态站，零成本</text>
+        <text class="f" style="--d:.4s" x="320" y="248">矿工和裁判代码</text>
+        <text class="f" style="--d:.6s" x="566" y="248">Bittensor 测试网</text>
+        <text class="f" style="--d:.8s" x="812" y="248">法币进出</text>
+        <text class="f" style="--d:1s" x="1072" y="248" text-anchor="end" fill="#e9f4a4">需要 TAO 注册子网</text>
       </g>
     </svg>
   </div>
   <div class="status">
-    <div class="ok"><b>今天已经能跑的</b>游戏本身，以及每一场的重放验证，都在浏览器里实时运行。</div>
-    <div><b>正在做的</b>把这个任务的子网代码移植过来。子网代码与本地链运行记录见仓库 subnet/ 目录。</div>
+    <div class="ok r" style="--d:.9s"><b>今天已经能跑的</b>游戏本身，以及每一场的重放验证，都在浏览器里实时运行。</div>
+    <div class="r" style="--d:1s"><b>正在做的</b>把这个任务的子网代码移植过来。子网代码与本地链运行记录见仓库 subnet/ 目录。</div>
   </div>
 </section>
 
@@ -782,29 +1067,29 @@ p { margin: 0; }
   <p class="topic"><b>9</b>演示的边界</p>
   <h2>网页里哪些是真算的，哪些是模拟的。</h2>
   <div class="truth">
-    <div class="real">
+    <div class="real r" style="--d:.05s">
       <h3>真实计算</h3>
-      <ul><li>对战模拟</li><li>宠物训练</li><li>重放验证</li></ul>
+      <ul><li class="p" style="--d:.25s">对战模拟</li><li class="p" style="--d:.31s">宠物训练</li><li class="p" style="--d:.37s">重放验证</li></ul>
       <p>同一个大脑、同一个种子，在任何机器上得到同一个结果。</p>
     </div>
-    <div>
+    <div class="r" style="--d:.18s">
       <h3>网页演示里是模拟的</h3>
-      <ul><li>链上账本</li><li>跨链桥</li><li>pbUSD</li><li>法币充值</li><li>免 gas 代付</li></ul>
+      <ul><li class="p" style="--d:.38s">链上账本</li><li class="p" style="--d:.44s">跨链桥</li><li class="p" style="--d:.5s">pbUSD</li><li class="p" style="--d:.56s">法币充值</li><li class="p" style="--d:.62s">免 gas 代付</li></ul>
       <p>尚未部署到测试网。</p>
     </div>
   </div>
   <div class="end grow">
     <div style="display:flex;flex-direction:column;gap:18px">
       <div class="links">
-        <a href="../"><b>玩游戏</b><span>孵化、训练、上擂台</span></a>
-        <a href="../docs/"><b>图解</b><span>规则与机制，一页看懂</span></a>
-        <a href="https://github.com/YihuiZhou-zyh/prove-or-break"><b>GitHub</b><span>源码在这里，仓库沿用旧名</span></a>
+        <a class="r" style="--d:.6s" href="../"><b>玩游戏</b><span>孵化、训练、上擂台</span></a>
+        <a class="r" style="--d:.68s" href="../docs/"><b>图解</b><span>规则与机制，一页看懂</span></a>
+        <a class="r" style="--d:.76s" href="https://github.com/YihuiZhou-zyh/prove-or-break"><b>GitHub</b><span>源码在这里，仓库沿用旧名</span></a>
       </div>
-      <p class="closing">现在就去孵一只宠物，看它学会把对手推出圈。</p>
+      <p class="closing r" style="--d:.86s">现在就去孵一只宠物，看它学会把对手推出圈。</p>
     </div>
     <svg width="300" height="190" viewBox="0 0 300 190" role="img" aria-label="两只宠物在跟大家打招呼">
-      <use href="#petA" x="10" y="54" width="140" height="135"/>
-      <g transform="matrix(-1 0 0 1 438 0)"><use href="#petB" x="150" y="44" width="148" height="143"/></g>
+      <g class="hop" style="--d:.5s"><foreignObject x="-4.0" y="29.7" width="168.0" height="164.7"><span class="pet3d bob" data-look="lime" data-kind="pet" data-expr="happy" data-pose="cheer" data-yaw="20" data-pitch="8"><svg viewBox="-4.0 29.7 168.0 164.7" aria-hidden="true"><use href="#petA" x="10" y="54" width="140" height="135"/></svg></span></foreignObject></g>
+      <g class="hop" style="--d:.64s"><foreignObject x="125.2" y="18.3" width="177.6" height="174.5"><span class="pet3d wave" data-look="blue" data-kind="pet" data-expr="happy" data-pose="wave" data-yaw="-20" data-pitch="8"><svg viewBox="125.2 18.3 177.6 174.5" aria-hidden="true"><g transform="matrix(-1 0 0 1 438 0)"><use href="#petB" x="150" y="44" width="148" height="143"/></g></svg></span></foreignObject></g>
     </svg>
   </div>
 </section>
@@ -819,29 +1104,92 @@ p { margin: 0; }
 
 <script>
 (function () {
+  var html = document.documentElement;
   var stage = document.getElementById('stage');
   var slides = Array.prototype.slice.call(stage.querySelectorAll(':scope > section'));
-  var n = slides.length, cur = -1;
+  var n = slides.length, cur = -1, enteredAt = -1e9, leaveTimer = 0;
   var count = document.getElementById('count'), bar = document.getElementById('progress');
   var prev = document.getElementById('prev'), next = document.getElementById('next');
+  var loop = document.getElementById('loop'), step = 0;
+  var now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
 
   function fit() {
     var s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
-    document.documentElement.style.setProperty('--s', String(s));
+    html.style.setProperty('--s', String(s));
+  }
+  function setStep(k) {
+    step = k;
+    if (!loop) return;
+    if (k) loop.setAttribute('data-step', String(k)); else loop.removeAttribute('data-step');
   }
   function go(i) {
     i = Math.max(0, Math.min(n - 1, i));
     if (i === cur) return;
-    slides.forEach(function (el, k) {
-      var on = k === i;
-      el.classList.toggle('on', on);
-      el.setAttribute('aria-hidden', on ? 'false' : 'true');
-    });
+    var t = now();
+    stage.setAttribute('data-dir', (cur < 0 || i > cur) ? 'fwd' : 'back');
+    clearTimeout(leaveTimer);
+    slides.forEach(function (el) { el.classList.remove('leaving'); });
+    if (cur >= 0) {
+      var old = slides[cur];
+      old.classList.remove('on');
+      old.setAttribute('aria-hidden', 'true');
+      // a slide that has only just arrived is cut, not faded, so rapid presses never stack transitions
+      if (html.classList.contains('motion') && t - enteredAt > 350) {
+        old.classList.add('leaving');
+        leaveTimer = setTimeout(function () { old.classList.remove('leaving'); }, 240);
+      }
+    }
+    var el = slides[i];
+    el.classList.remove('on');
+    void el.offsetWidth; // restart the entrance even when returning within the same frame
+    el.classList.add('on');
+    el.setAttribute('aria-hidden', 'false');
+    enteredAt = t;
     cur = i;
+    setStep(0);
+    direct(el);
     count.textContent = (i + 1) + ' / ' + n;
-    bar.style.width = ((i + 1) / n * 100) + '%';
+    bar.style.transform = 'scaleX(' + ((i + 1) / n) + ')';
     prev.disabled = i === 0; next.disabled = i === n - 1;
     if (location.hash !== '#' + (i + 1)) history.replaceState(null, '', '#' + (i + 1));
+  }
+  /* expression / pose choreography for the 3D viewer (it watches data-expr / data-pose on each slot).
+     The HTML holds the final values; a director only runs with motion on, and every slot returns to its final values on leave. */
+  var timers = [];
+  function later(ms, f) { timers.push(setTimeout(f, ms)); }
+  function every(first, period, f) { later(first, function tick() { f(); timers.push(setTimeout(tick, period)); }); }
+  function finals(sec) {
+    Array.prototype.forEach.call(sec.querySelectorAll('.pet3d'), function (el) {
+      if (el.getAttribute('data-fexpr') === null) { el.setAttribute('data-fexpr', el.getAttribute('data-expr')); el.setAttribute('data-fpose', el.getAttribute('data-pose')); }
+      el.setAttribute('data-expr', el.getAttribute('data-fexpr')); el.setAttribute('data-pose', el.getAttribute('data-fpose'));
+    });
+  }
+  function set(el, expr, pose) { if (!el) return; if (expr) el.setAttribute('data-expr', expr); if (pose) el.setAttribute('data-pose', pose); }
+  var directors = {
+    s1: function (q) { var a = q[0], b = q[1];
+      set(a, null, 'hop'); set(b, null, 'hop'); later(1150, function () { set(a, null, 'idle'); set(b, null, 'idle'); });
+      every(5850, 5000, function () {            // in step with the CSS nudge (5 s cycle, 2 s delay, 77%)
+        set(b, null, 'push'); later(120, function () { set(a, 'scared', 'pushed'); });
+        later(450, function () { set(b, null, 'idle'); set(a, null, 'wobble'); });
+        later(1100, function () { set(a, 'clumsy', 'idle'); });
+      }); },
+    s3: function (q) { var t = q.filter(function (el) { return el.classList.contains('train'); })[0];
+      set(t, 'clumsy', 'wobble'); later(820, function () { set(t, 'focus', 'train'); }); later(1700, function () { set(t, 'focus', 'idle'); }); },
+    s4: function (q) { var a = q[0], b = q[1];
+      every(2600, 4200, function () {            // in step with pushA / pushB (4.2 s cycle from 2.6 s)
+        later(630, function () { set(b, null, 'push'); set(a, 'scared', 'pushed'); });
+        later(1340, function () { set(a, null, 'wobble'); });
+        later(2180, function () { set(a, 'focus', 'push'); set(b, null, 'pushed'); });
+        later(3020, function () { set(a, 'focus', 'idle'); set(b, null, 'idle'); });
+      }); },
+    s8: function (q) { set(q[0], null, 'hop'); later(1300, function () { set(q[0], null, 'idle'); }); },
+    s9: function (q) { set(q[0], null, 'hop'); set(q[1], null, 'hop'); later(1250, function () { finals(q[0].closest('section')); }); }
+  };
+  function direct(sec) {
+    timers.forEach(clearTimeout); timers = [];
+    slides.forEach(finals);
+    var d = directors[sec.id];
+    if (d && html.classList.contains('motion')) d(Array.prototype.slice.call(sec.querySelectorAll('.pet3d')));
   }
   function fromHash() {
     var k = parseInt(location.hash.slice(1), 10);
@@ -852,6 +1200,12 @@ p { margin: 0; }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     var t = e.target;
     if (e.key === ' ' && t && (t.tagName === 'BUTTON' || t.tagName === 'A')) return;
+    // mechanism slide: down arrow or "." walks the six loop stages; up arrow or "," walks back
+    if (loop && slides[cur] && slides[cur].contains(loop)) {
+      if (e.key === 'ArrowDown' || e.key === '.') { e.preventDefault(); setStep(step >= 6 ? 0 : step + 1); return; }
+      if ((e.key === 'ArrowUp' || e.key === ',') && step > 0) { e.preventDefault(); setStep(step - 1); return; }
+      if (e.key === ',') return;
+    }
     var d = 0;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) d = 1;
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) d = -1;
@@ -873,10 +1227,14 @@ p { margin: 0; }
   next.addEventListener('click', function () { go(cur + 1); });
   window.addEventListener('hashchange', function () { go(fromHash()); });
   window.addEventListener('resize', fit);
+  document.addEventListener('visibilitychange', function () { html.classList.toggle('paused', document.hidden); });
 
   fit();
   go(fromHash());
 })();
 </script>
+<!-- optional 3D pets: if anything here fails (file://, no WebGL, module missing) the SVG pets stay -->
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js","three/addons/":"../vendor/addons/"}}</script>
+<script type="module">import('../petview.js').then(function (m) { window.__petviews = m.mountPetViews(document, { activeSelector: 'section.on' }); }).catch(function () {});</script>
 </body>
 </html>
