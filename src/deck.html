@@ -5,44 +5,484 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prove-or-Break 破壁 路演</title>
 <style>
-:root { color-scheme: dark; --bg: #050404; --panel: #161616; --line: #262626; --text: #f2f2f2; --mute: #bababa; --lime: #e9f4a4; --blue: #4257f5; --red: #d15168; --green: #5ba87e;
-  --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-* { box-sizing: border-box; } html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 20px/1.6 var(--font); }
-main { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; }
-section { min-height: 100%; scroll-snap-align: start; padding: 6vh 7vw; display: flex; flex-direction: column; justify-content: center; gap: 22px; border-bottom: 1px solid var(--line); }
-h1 { font-size: clamp(44px, 8vw, 104px); line-height: 1.05; margin: 0; } h2 { font-size: clamp(30px, 4.4vw, 56px); margin: 0; line-height: 1.15; text-wrap: balance; }
-p { margin: 0; max-width: 34em; } .mute { color: var(--mute); } .lime { color: var(--lime); } .num { font: 14px var(--mono); color: var(--mute); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; } .card { background: var(--panel); border: 1px solid var(--line); padding: 16px 18px; } .card b { display: block; color: var(--lime); margin-bottom: 4px; }
-.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; } .flow div { flex: 1 1 150px; background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; font-size: 17px; } .flow div b { display: block; } .flow i { align-self: center; font-style: normal; color: var(--lime); }
-a { color: var(--lime); } .links { display: flex; flex-wrap: wrap; gap: 12px; } .links a { border: 1px solid var(--lime); padding: 8px 16px; text-decoration: none; }
-a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
-table { border-collapse: collapse; width: 100%; font-size: 17px; } td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; } th { color: var(--mute); font-weight: 500; font-size: 14px; }
+:root {
+  color-scheme: dark;
+  --k0: #000000; --k1: #050404; --k2: #111111; --ln: #262626; --ln2: #3a3a3a;
+  --g1: #bababa; --g2: #e0e0e0; --w: #f2f2f2; --w2: #ffffff;
+  --lime: #e9f4a4; --blue: #2f46f4; --blue2: #4257f5; --red: #d15168; --green: #5ba87e;
+  --sans: "Avenir Next", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  --u: min(1vw, 1.778vh);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--k0); color: var(--w); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+main { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
+main::-webkit-scrollbar { display: none; }
+section {
+  height: 100vh; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; position: relative; overflow: hidden;
+  padding: calc(var(--u) * 4) calc(var(--u) * 6) calc(var(--u) * 6);
+  display: flex; flex-direction: column; gap: calc(var(--u) * 2.2);
+}
+section + section { border-top: 1px solid var(--ln); }
+.topic { font-size: calc(var(--u) * 1.25); color: var(--g1); letter-spacing: .04em; margin: 0; }
+.topic b { color: var(--w); font-weight: 600; margin-right: .6em; }
+h1, h2 { margin: 0; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: calc(var(--u) * 3.3); line-height: 1.22; max-width: 30em; }
+p { margin: 0; }
+.body { font-size: calc(var(--u) * 1.6); line-height: 1.55; color: var(--g2); }
+.small { font-size: calc(var(--u) * 1.2); line-height: 1.6; color: var(--g1); }
+.fill { flex: 1 1 auto; min-height: 0; display: flex; }
+.fill > svg { width: 100%; height: 100%; display: block; }
+a { color: var(--lime); }
+a:focus-visible, button:focus-visible, main:focus-visible { outline: 3px solid var(--blue2); outline-offset: 3px; }
+svg text { font-family: var(--sans); }
+
+/* cover */
+.cover { justify-content: center; }
+.cover h1 { font-size: calc(var(--u) * 9.5); line-height: .98; letter-spacing: -.03em; }
+.cover h1 span { display: block; color: var(--g1); font-weight: 500; font-size: .62em; letter-spacing: .02em; margin-top: .18em; }
+.cover .pos { font-size: calc(var(--u) * 2.6); line-height: 1.35; max-width: 22em; color: var(--w); }
+.cover .trace { width: min(100%, calc(var(--u) * 80)); height: auto; }
+.team { font-size: calc(var(--u) * 1.5); color: var(--g1); }
+.team b { color: var(--w); font-weight: 600; }
+
+/* two columns */
+.cols { display: grid; grid-template-columns: 1fr 1.25fr; gap: calc(var(--u) * 5); flex: 1 1 auto; min-height: 0; align-items: center; }
+.who { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--u) * 2); }
+.who li { border-left: 3px solid var(--ln2); padding-left: calc(var(--u) * 1.6); }
+.who b { display: block; font-size: calc(var(--u) * 2); font-weight: 600; }
+.who span { font-size: calc(var(--u) * 1.45); color: var(--g1); line-height: 1.5; }
+.cmp { width: 100%; border-collapse: collapse; font-size: calc(var(--u) * 1.5); }
+.cmp th, .cmp td { text-align: left; padding: calc(var(--u) * 1.1) calc(var(--u) * 1); border-bottom: 1px solid var(--ln); vertical-align: top; }
+.cmp thead th { font-weight: 500; color: var(--g1); font-size: calc(var(--u) * 1.3); }
+.cmp th[scope=row] { color: var(--g1); font-weight: 500; white-space: nowrap; }
+.cmp .us { color: var(--w2); background: var(--k2); font-weight: 600; }
+.cmp thead .us { color: var(--lime); }
+.ok { color: var(--green); } .no { color: var(--red); }
+
+/* roles */
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 3); }
+.role h3 { margin: 0 0 calc(var(--u) * .8); font-size: calc(var(--u) * 2.2); font-weight: 600; }
+.role h3 small { font-size: .6em; color: var(--g1); font-weight: 500; margin-left: .5em; }
+.role ul { margin: 0; padding: 0; list-style: none; display: grid; gap: calc(var(--u) * .6); font-size: calc(var(--u) * 1.5); color: var(--g2); line-height: 1.45; }
+.role li::before { content: ""; display: inline-block; width: .5em; height: 2px; background: var(--ln2); vertical-align: middle; margin-right: .6em; }
+.formula { border: 1px solid var(--ln2); padding: calc(var(--u) * 1.6) calc(var(--u) * 2); font-size: calc(var(--u) * 2.3); font-weight: 600; letter-spacing: .01em; }
+.formula small { display: block; font-size: .55em; color: var(--g1); font-weight: 400; margin-top: .4em; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 3); }
+.metric { border-top: 2px solid var(--w); padding-top: calc(var(--u) * 1); }
+.metric b { display: block; font-size: calc(var(--u) * 1.9); font-weight: 600; }
+.metric span { font-size: calc(var(--u) * 1.3); color: var(--g1); line-height: 1.5; display: block; margin-top: .3em; }
+.metric em { font-style: normal; color: var(--lime); }
+
+/* business */
+.payers { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 3); }
+.payers div { font-size: calc(var(--u) * 1.4); color: var(--g1); line-height: 1.5; }
+.payers b { display: block; color: var(--w); font-size: calc(var(--u) * 1.9); font-weight: 600; margin-bottom: .2em; }
+.split { display: grid; gap: calc(var(--u) * 1); }
+.bar { display: flex; height: calc(var(--u) * 5.5); font-size: calc(var(--u) * 1.4); }
+.bar > div { display: flex; flex-direction: column; justify-content: center; padding: 0 calc(var(--u) * 1.2); line-height: 1.25; }
+.bar b { font-size: 1.35em; }
+.seg-f { flex: 80; background: var(--k2); border: 1px solid var(--ln2); }
+.seg-v { flex: 10; background: var(--k2); border: 1px solid var(--ln2); border-left: 0; }
+.seg-t { flex: 10; background: var(--lime); color: var(--k0); }
+
+/* roadmap */
+.road { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; }
+.road::before { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--u) * .9); height: 2px; background: var(--ln2); }
+.road li { position: relative; padding: calc(var(--u) * 3) calc(var(--u) * 1.6) 0 0; }
+.road li::before { content: ""; position: absolute; top: 0; left: 0; width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); border-radius: 50%; background: var(--k0); border: 2px solid var(--g1); }
+.road li.now::before { background: var(--green); border-color: var(--green); }
+.road li.tao::before { background: var(--lime); border-color: var(--lime); }
+.road b { display: block; font-size: calc(var(--u) * 1.9); font-weight: 600; }
+.road .cost { display: block; font-size: calc(var(--u) * 3); font-weight: 600; margin: .2em 0 .1em; }
+.road li.tao .cost { color: var(--lime); }
+.road span { font-size: calc(var(--u) * 1.3); color: var(--g1); line-height: 1.5; display: block; }
+.next { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 2); counter-reset: n; }
+.next div { font-size: calc(var(--u) * 1.4); color: var(--g2); line-height: 1.5; counter-increment: n; }
+.next div::before { content: counter(n); display: block; font-size: calc(var(--u) * 1.2); color: var(--g1); margin-bottom: .3em; }
+.honest { border-left: 3px solid var(--red); padding-left: calc(var(--u) * 1.4); margin-top: auto; }
+
+/* links */
+.links { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1.6); }
+.links a { display: block; border: 1px solid var(--ln2); padding: calc(var(--u) * 1.8) calc(var(--u) * 2); text-decoration: none; color: var(--w); background: var(--k1); }
+.links a:hover { border-color: var(--lime); }
+.links a b { display: block; font-size: calc(var(--u) * 2.1); font-weight: 600; color: var(--lime); }
+.links a span { font-size: calc(var(--u) * 1.35); color: var(--g1); line-height: 1.5; }
+
+/* chrome */
+.hud { position: fixed; right: calc(var(--u) * 2.5); bottom: calc(var(--u) * 2); display: flex; align-items: center; gap: 10px; z-index: 5; font-size: 14px; color: var(--g1); }
+.hud button { width: 36px; height: 36px; border: 1px solid var(--ln2); background: var(--k1); color: var(--g2); font: inherit; font-size: 18px; cursor: pointer; display: grid; place-items: center; }
+.hud button:hover { border-color: var(--g1); color: var(--w2); }
+.hud button:disabled { opacity: .35; cursor: default; }
+.count { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--g2); width: 0; z-index: 5; transition: width .25s ease; }
+
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  :root { --u: 7.5px; }
+  section { height: auto; min-height: 100vh; min-height: 100dvh; padding: 32px 22px 84px; gap: 22px; overflow: visible; }
+  h2 { font-size: 27px; }
+  .cover h1 { font-size: 56px; }
+  .cover .pos { font-size: 21px; }
+  .topic { font-size: 13px; } .body { font-size: 16px; } .small { font-size: 13px; }
+  .cols, .roles, .metrics, .payers, .links, .next { grid-template-columns: 1fr; }
+  .road { grid-template-columns: 1fr; gap: 18px; }
+  .road::before { display: none; }
+  .road li { padding: 0 0 0 30px; } .road li::before { width: 16px; height: 16px; top: 4px; }
+  .fill { display: block; } .fill > svg { height: auto; }
+  .cmp { font-size: 14px; } .cmp th, .cmp td { padding: 8px 6px; }
+  .who b { font-size: 18px; } .who span, .role ul, .metric span, .payers div, .road span, .next div, .links a span { font-size: 14px; }
+  .role h3 { font-size: 20px; } .formula { font-size: 18px; } .metric b, .payers b, .road b, .links a b { font-size: 18px; } .road .cost { font-size: 22px; }
+  .bar { height: 64px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .progress { transition: none; } main { scroll-behavior: auto; } }
+@media print { .hud, .progress { display: none; } section { page-break-after: always; } }
 </style>
 </head>
 <body>
-<main id="deck">
-<section><span class="num">01 / 06</span><h1>Prove-or-Break<br>破壁</h1><p style="font-size:26px">只认可执行证据的智能合约攻防子网，加一个把新人和别的链上的资金带进 Bittensor 的游戏。</p><p class="mute">Proof of Intelligence: AI Ideathon · 团队 YihuiZhou-zyh</p>
-<div class="links"><a href="../">玩游戏</a><a href="../docs/">机制演示</a><a href="../docs/#swap">跨链兑换</a><a href="https://github.com/YihuiZhou-zyh/prove-or-break">GitHub</a></div></section>
-<section><span class="num">02 / 06 痛点与解决方案</span><h2>审计交付的是一份没法验证的 PDF。我们交付一段能重放的攻击。</h2>
-<div class="grid"><div class="card"><b>协议方</b>审计贵、慢、结论自己验证不了；AI 工具误报多。</div><div class="card"><b>Bittensor</b>新人看不懂挖矿；人和钱都在 BNB Chain、Base 这些热门链上。</div><div class="card"><b>我们的商品</b>漏洞证明：一串调用，任何人重放一遍就知道真假。存活证明：扛住了多少次攻击。</div><div class="card"><b>我们的入口</b>一个点一点就会玩的游戏，玩的就是矿工的真实任务。</div></div></section>
-<section><span class="num">03 / 06 机制闭环</span><h2>出题、破解、重放、分钱，全程没有主观打分。</h2>
-<div class="flow"><div><b>任务来源</b>校准题：随机信标往安全合约注入已知漏洞。赏金题：协议方桥入稳定币。</div><i>→</i><div><b>Miner Agent</b>搜索调用序列，先 commit 后 reveal。</div><i>→</i><div><b>Validator</b>沙盒里确定性重放。得分 = 严重度 × 效率。</div><i>→</i><div><b>奖励</b>排放按 Yuma 共识分配（41 / 41 / 18），赏金用 pbUSD 放款。</div><i>→</i><div><b>客户</b>拿到漏洞证明或存活证明。</div></div>
-<p class="mute">资金侧：其他链的稳定币桥入储备池，1:1 铸成 pbUSD；赢家可兑成任意链的稳定币。全程免 gas，只在兑出时代扣 0.3%。</p></section>
-<section><span class="num">04 / 06 防作弊</span><h2>关掉任意一道防线，对应的攻击者立刻赚到钱。我们把它做成了可以亲手试的模拟。</h2>
-<table><tr><th>作弊手段</th><th>识别与惩罚</th><th>模拟结果（10 轮，矿工排放）</th></tr>
-<tr><td>抄别人的答案</td><td>答案先 commit 后 reveal，哈希绑定热键；同一漏洞奖励均分</td><td>防线开：0 α。关：137 α，与最强矿工持平</td></tr>
-<tr><td>背题库</td><td>校准题每轮由随机信标变异生成</td><td>防线开：0 α。关：141 α</td></tr>
-<tr><td>编造漏洞报告</td><td>不收报告，只收能重放的调用序列</td><td>防线开：6 α（偶然撞对）。关：93 α</td></tr>
-<tr><td>验证者不重放、抄权重</td><td>权重 commit-reveal，偏离共识被裁剪</td><td>分红从 95 α 降到 54 α</td></tr></table>
-<p><a href="../docs/#subnet">打开模拟，亲手关一道防线</a></p></section>
-<section><span class="num">05 / 06 角色与评估标准</span><h2>执行者找漏洞，验证者只做重放。</h2>
-<div class="grid"><div class="card"><b>Miner</b>输入合约和不变量，输出至多 32 步的调用序列。方法不限：LLM、模糊测试、符号执行。</div><div class="card"><b>Validator</b>按随机信标出题，沙盒重放，提交权重。结果确定，偷懒必然偏离共识。</div><div class="card"><b>指标一</b>校准题检出率，按漏洞类别统计。</div><div class="card"><b>指标二</b>每份赏金合约经受的攻击重放次数。</div><div class="card"><b>指标三</b>攻击者拿走的排放占比。模拟中全开防线约 1%。</div></div></section>
-<section><span class="num">06 / 06 商业模式与落地</span><h2>协议方付赏金，玩家带资金进来，Agent 自己干活。</h2>
-<div class="grid"><div class="card"><b>谁买单</b>上线前的协议（赏金）、已上线协议（订阅）、钱包和上币审核方（查询存活证明）。</div><div class="card"><b>收入</b>赏金的 10% 进子网金库，10% 给验证者；跨链兑出 0.3%。</div><div class="card"><b>第一步</b>把玩具合约换成 Foundry 分叉上的真实字节码，测试网注册子网。</div><div class="card"><b>第二步</b>Base 上部署桥和储备合约，上线 pbUSD 和免 gas 代付。</div><div class="card"><b>第三步</b>开放 Agent 金库、技能和口令市场。</div></div>
-<p class="mute">演示的边界：合约是玩具状态机，跨链桥、pbUSD、储备池、免 gas 代付和结算都是模拟，尚未在测试网注册子网。搜索、重放、评分、共识和分账是真实计算，带自动化测试。</p></section>
+<main id="deck" tabindex="-1">
+
+<!-- 1 cover -->
+<section class="cover" id="s1" aria-label="封面">
+  <h1>Prove-or-Break<span>破壁</span></h1>
+  <p class="pos">一个只认可执行证据的智能合约攻防子网：漏洞要么能重放，要么不算数。</p>
+  <svg class="trace" viewBox="0 0 800 110" role="img" aria-label="一串调用在沙盒里重放，最后不变量返回 false，合约被攻破">
+    <g font-size="17" fill="#bababa">
+      <rect x="1" y="30" width="110" height="50" fill="none" stroke="#3a3a3a" stroke-width="2"/><text x="56" y="61" text-anchor="middle">call 1</text>
+      <rect x="141" y="30" width="110" height="50" fill="none" stroke="#3a3a3a" stroke-width="2"/><text x="196" y="61" text-anchor="middle">call 2</text>
+      <rect x="281" y="30" width="110" height="50" fill="none" stroke="#3a3a3a" stroke-width="2"/><text x="336" y="61" text-anchor="middle">call 3</text>
+      <path d="M111 55h30M251 55h30M391 55h40" stroke="#3a3a3a" stroke-width="2"/>
+      <text x="56" y="104" text-anchor="middle" font-size="14">矿工提交的调用序列</text>
+      <rect x="431" y="30" width="200" height="50" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="531" y="61" text-anchor="middle" fill="#f2f2f2">invariant()</text>
+      <text x="531" y="104" text-anchor="middle" font-size="14">验证者在沙盒里重放</text>
+      <path d="M631 55h40" stroke="#d15168" stroke-width="2"/>
+      <rect x="671" y="30" width="128" height="50" fill="#d15168"/><text x="735" y="61" text-anchor="middle" fill="#000" font-weight="600">false</text>
+      <text x="735" y="104" text-anchor="middle" font-size="14" fill="#d15168">攻破，可验证</text>
+    </g>
+  </svg>
+  <p class="team">团队 <b>YihuiZhou-zyh</b>　|　Proof of Intelligence: AI Ideathon　|　赛道一 构建子网 + 赛道二 游戏化 Mining 指南</p>
+</section>
+
+<!-- 2 problem / solution -->
+<section id="s2" aria-label="痛点与解决方案">
+  <p class="topic"><b>痛点与解决方案</b>目标用户与开放协作</p>
+  <h2>审计交付的是一份没法验证的 PDF；我们交付一段任何人都能重放的攻击。</h2>
+  <div class="cols">
+    <ul class="who">
+      <li><b>协议方</b><span>审计贵、慢、要排期，结论自己验证不了；AI 工具便宜但误报多。</span></li>
+      <li><b>Bittensor 新人</b><span>看不懂挖矿。我们给一个闯关游戏，玩的就是矿工的真实任务。</span></li>
+      <li><b>别的链上的人和钱</b><span>主要在 BNB Chain、Base。稳定币桥进来，赢了再换回去。</span></li>
+    </ul>
+    <div>
+      <table class="cmp">
+        <thead><tr><th></th><th>传统审计</th><th>AI 审计工具</th><th class="us">破壁子网</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">交付物</th><td>PDF 报告</td><td>告警列表</td><td class="us">可重放的攻击 / 存活证明</td></tr>
+          <tr><th scope="row">客户能自己验证</th><td class="no">否</td><td class="no">否</td><td class="us ok">能</td></tr>
+          <tr><th scope="row">误报</th><td>有</td><td>多</td><td class="us">结构上为零</td></tr>
+          <tr><th scope="row">响应时间</th><td>周</td><td>分钟</td><td class="us">一到两轮</td></tr>
+        </tbody>
+      </table>
+      <p class="small" style="margin-top:calc(var(--u)*1.6)">找漏洞难，验证漏洞便宜而且客观：方法不限，LLM、模糊测试、符号执行公开竞争，更好的模型直接体现为更高的检出率。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 loop -->
+<section id="s3" aria-label="机制闭环">
+  <p class="topic"><b>机制闭环</b>任务来源、贡献者、评估者、奖励分配</p>
+  <h2>出题、破解、重放、分钱：一轮闭环，没有主观打分。</h2>
+  <div class="fill">
+    <svg viewBox="0 0 1600 790" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="loopT loopD">
+      <title id="loopT">机制闭环图</title>
+      <desc id="loopD">左侧：BNB Chain、Base、Robinhood Chain 上的稳定币桥入储备池，1:1 铸成 pbUSD，进入赏金托管。右侧闭环：任务来源发题给贡献者 Miner，Miner 先 commit 后 reveal 调用序列给评估者 Validator，Validator 确定性重放打分并经 Yuma 共识，奖励分配按排放 41/41/18 和赏金 80/10/10 用 pbUSD 发放，激励下一轮。赢家把 pbUSD 从储备池兑出到任意链，只在兑出时扣 0.3%。全程免 gas。漏洞证明和存活证明回到原链。</desc>
+      <defs>
+        <marker id="aw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e0e0e0"/></marker>
+        <marker id="al" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e9f4a4"/></marker>
+        <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5ba87e"/></marker>
+      </defs>
+
+      <!-- loop ring -->
+      <ellipse cx="1110" cy="410" rx="300" ry="280" fill="none" stroke="#262626" stroke-width="1"/>
+      <g fill="none" stroke="#e0e0e0" stroke-width="3" marker-end="url(#aw)">
+        <path d="M1240 160 A300 280 0 0 1 1385 320"/>
+        <path d="M1385 500 A300 280 0 0 1 1240 660"/>
+        <path d="M980 660 A300 280 0 0 1 835 500"/>
+        <path d="M835 320 A300 280 0 0 1 980 160"/>
+      </g>
+      <g font-size="24" fill="#bababa">
+        <text x="1352" y="226">发题，两类题混流</text>
+        <text x="1352" y="625">commit → reveal</text>
+        <text x="1352" y="654" font-size="20">调用序列，至多 32 步</text>
+        <text x="868" y="625" text-anchor="end">重放、打分</text>
+        <text x="868" y="654" text-anchor="end" font-size="20">Yuma 共识裁剪偏离者</text>
+        <text x="868" y="226" text-anchor="end">奖励吸引下一轮</text>
+      </g>
+      <g text-anchor="middle">
+        <text x="1110" y="396" font-size="28" fill="#f2f2f2" font-weight="600">每个 tempo 一轮</text>
+        <text x="1110" y="432" font-size="22" fill="#bababa">约 72 分钟</text>
+      </g>
+
+      <!-- nodes -->
+      <g text-anchor="middle">
+        <rect x="950" y="62" width="320" height="140" fill="#000" stroke="#f2f2f2" stroke-width="2"/>
+        <text x="1110" y="104" font-size="30" fill="#f2f2f2" font-weight="600">任务来源</text>
+        <text x="1110" y="142" font-size="21" fill="#bababa">校准题：随机信标注入已知漏洞</text>
+        <text x="1110" y="176" font-size="21" fill="#e9f4a4">赏金题：协议方的 pbUSD 托管</text>
+
+        <rect x="1290" y="340" width="300" height="140" fill="#000" stroke="#f2f2f2" stroke-width="2"/>
+        <text x="1440" y="384" font-size="30" fill="#f2f2f2" font-weight="600">贡献者 Miner</text>
+        <text x="1440" y="420" font-size="21" fill="#bababa">AI Agent 搜索攻击序列</text>
+        <text x="1440" y="452" font-size="21" fill="#bababa">方法不限</text>
+
+        <rect x="950" y="618" width="320" height="140" fill="#000" stroke="#5ba87e" stroke-width="2"/>
+        <text x="1110" y="660" font-size="30" fill="#f2f2f2" font-weight="600">评估者 Validator</text>
+        <text x="1110" y="698" font-size="21" fill="#bababa">沙盒 EVM 确定性重放</text>
+        <text x="1110" y="732" font-size="21" fill="#5ba87e">不变量被打破 = 攻破</text>
+
+        <rect x="640" y="340" width="300" height="140" fill="#000" stroke="#e9f4a4" stroke-width="2"/>
+        <text x="790" y="384" font-size="30" fill="#e9f4a4" font-weight="600">奖励分配</text>
+        <text x="790" y="420" font-size="21" fill="#bababa">排放 41 / 41 / 18</text>
+        <text x="790" y="452" font-size="21" fill="#bababa">赏金 80 / 10 / 10，pbUSD</text>
+      </g>
+
+      <!-- money side -->
+      <g text-anchor="middle">
+        <text x="120" y="190" font-size="20" fill="#bababa">协议方和用户所在的链</text>
+        <rect x="20" y="210" width="200" height="60" fill="#111" stroke="#3a3a3a"/><text x="120" y="248" font-size="22" fill="#f2f2f2">BNB Chain</text>
+        <rect x="20" y="290" width="200" height="60" fill="#111" stroke="#3a3a3a"/><text x="120" y="328" font-size="22" fill="#f2f2f2">Base</text>
+        <rect x="20" y="370" width="200" height="60" fill="#111" stroke="#3a3a3a"/><text x="120" y="408" font-size="22" fill="#f2f2f2">Robinhood Chain</text>
+
+        <rect x="330" y="290" width="230" height="140" fill="#000" stroke="#e9f4a4" stroke-width="2"/>
+        <text x="445" y="335" font-size="25" fill="#e9f4a4" font-weight="600">储备池</text>
+        <text x="445" y="370" font-size="20" fill="#f2f2f2">1:1 铸出 pbUSD</text>
+        <text x="445" y="402" font-size="17" fill="#bababa">流通量 = 储备</text>
+      </g>
+      <g fill="none" stroke-width="3">
+        <path d="M222 300 H326" stroke="#e9f4a4" marker-end="url(#al)"/>
+        <path d="M326 400 H222" stroke="#e9f4a4" marker-end="url(#al)"/>
+        <path d="M445 288 C445 120 700 100 946 110" stroke="#e9f4a4" marker-end="url(#al)"/>
+        <path d="M636 440 H564" stroke="#e9f4a4" marker-end="url(#al)"/>
+        <path d="M946 730 C560 770 150 720 120 434" stroke="#5ba87e" stroke-dasharray="8 8" marker-end="url(#ag)"/>
+      </g>
+      <g font-size="21" fill="#e9f4a4">
+        <text x="274" y="288" text-anchor="middle">桥入</text>
+        <text x="274" y="426" text-anchor="middle">兑出</text>
+        <text x="620" y="128" text-anchor="middle">锁进赏金托管</text>
+        <text x="600" y="470" text-anchor="middle">赢家兑出</text>
+      </g>
+      <text x="274" y="454" font-size="19" fill="#bababa" text-anchor="middle">任意链，扣 0.3%</text>
+      <text x="560" y="772" font-size="21" fill="#5ba87e" text-anchor="middle">只有漏洞证明 / 存活证明回到原链</text>
+      <g>
+        <rect x="20" y="20" width="400" height="110" fill="#050404" stroke="#262626"/>
+        <text x="40" y="62" font-size="26" fill="#f2f2f2" font-weight="600">全程免 gas</text>
+        <text x="40" y="102" font-size="19" fill="#bababa">代付方垫付每一步，兑出时扣 0.3%</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<!-- 4 anti-cheat -->
+<section id="s4" aria-label="防作弊与博弈防御">
+  <p class="topic"><b>防作弊与博弈防御</b>四道防线，模拟实测</p>
+  <h2>关掉任意一道防线，对应的作弊者立刻赚到和诚实矿工一样多的钱。</h2>
+  <div class="fill">
+    <svg viewBox="0 0 1600 640" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="chT chD">
+      <title id="chT">作弊者在防线开与关时的收益（10 轮，单位 α）</title>
+      <desc id="chD">抄答案：commit-reveal 开 0，关 137。背题库：题目变异开 0，关 141。编造报告刷分：可执行重放开 6，关 93。偷懒验证者分红：权重 commit-reveal 开 54，关 95。参考线：防线全开时最强诚实矿工 DeepFuzz 221。</desc>
+      <!-- axes: plot y 40..470, scale 430/240 per α -->
+      <g stroke="#262626" stroke-width="1">
+        <line x1="90" y1="470" x2="1580" y2="470" stroke="#3a3a3a"/>
+        <line x1="90" y1="327" x2="1580" y2="327"/>
+        <line x1="90" y1="183" x2="1580" y2="183"/>
+      </g>
+      <g font-size="18" fill="#bababa" text-anchor="end">
+        <text x="78" y="476">0</text><text x="78" y="333">80</text><text x="78" y="189">160</text>
+      </g>
+      <!-- reference DeepFuzz 221 -> y = 470 - 221*1.7917 = 74 -->
+      <line x1="90" y1="74" x2="1580" y2="74" stroke="#e0e0e0" stroke-width="1.5" stroke-dasharray="6 6"/>
+      <text x="1580" y="62" font-size="19" fill="#e0e0e0" text-anchor="end">防线全开时最强诚实矿工 DeepFuzz：221 α</text>
+
+      <!-- groups: width 372, start 100. on bar at gx+90, off bar at gx+200, width 90 -->
+      <g font-size="26" font-weight="600" text-anchor="middle">
+        <!-- copycat 0 / 137 (h 245) -->
+        <rect x="190" y="467" width="90" height="3" fill="#5ba87e"/><text x="235" y="455" fill="#5ba87e">0</text>
+        <rect x="300" y="225" width="90" height="245" fill="#d15168"/><text x="345" y="213" fill="#d15168">137</text>
+        <!-- memorizer 0 / 141 (h 253) -->
+        <rect x="562" y="467" width="90" height="3" fill="#5ba87e"/><text x="607" y="455" fill="#5ba87e">0</text>
+        <rect x="672" y="217" width="90" height="253" fill="#d15168"/><text x="717" y="205" fill="#d15168">141</text>
+        <!-- spammer 6 / 93 (h 11 / 167) -->
+        <rect x="934" y="459" width="90" height="11" fill="#5ba87e"/><text x="979" y="447" fill="#5ba87e">6</text>
+        <rect x="1044" y="303" width="90" height="167" fill="#d15168"/><text x="1089" y="291" fill="#d15168">93</text>
+        <!-- lazy validator 54 / 95 (h 97 / 170) -->
+        <rect x="1306" y="373" width="90" height="97" fill="#5ba87e"/><text x="1351" y="361" fill="#5ba87e">54</text>
+        <rect x="1416" y="300" width="90" height="170" fill="#d15168"/><text x="1461" y="288" fill="#d15168">95</text>
+      </g>
+      <g text-anchor="middle">
+        <text x="290" y="512" font-size="25" fill="#f2f2f2" font-weight="600">抄别人的答案</text>
+        <text x="290" y="544" font-size="19" fill="#bababa">先 commit 哈希（绑定热键），下一轮 reveal</text>
+        <text x="662" y="512" font-size="25" fill="#f2f2f2" font-weight="600">背题库</text>
+        <text x="662" y="544" font-size="19" fill="#bababa">校准题每轮由随机信标变异生成</text>
+        <text x="1034" y="512" font-size="25" fill="#f2f2f2" font-weight="600">编造漏洞刷分</text>
+        <text x="1034" y="544" font-size="19" fill="#bababa">只收调用序列，重放不出就是 0 分</text>
+        <text x="1406" y="512" font-size="25" fill="#f2f2f2" font-weight="600">验证者偷懒抄权重</text>
+        <text x="1406" y="544" font-size="19" fill="#bababa">权重 commit-reveal，偏离共识被裁剪</text>
+      </g>
+      <g font-size="20">
+        <rect x="100" y="590" width="22" height="22" fill="#5ba87e"/><text x="132" y="608" fill="#e0e0e0">防线开</text>
+        <rect x="232" y="590" width="22" height="22" fill="#d15168"/><text x="264" y="608" fill="#e0e0e0">防线关</text>
+        <text x="380" y="608" fill="#bababa">10 轮，每轮 41 α 给矿工；验证者一组为累计分红（质押 25%）。女巫多开：同一漏洞奖励均分，总收益不变。</text>
+      </g>
+    </svg>
+  </div>
+  <p class="small">开着防线时编造者拿到的 6 α 是随机调用偶然撞对最简单的一题，那是真实的攻破。残余风险：发现真漏洞后自己去攻击，靠只接未上线合约和赏金定价缓解，不能根除。</p>
+</section>
+
+<!-- 5 roles -->
+<section id="s5" aria-label="角色与评估标准">
+  <p class="topic"><b>角色与评估标准</b>Miner 与 Validator</p>
+  <h2>矿工负责找漏洞，验证者只负责重放：结果是确定的，偷懒必然偏离共识。</h2>
+  <div class="roles">
+    <div class="role"><h3>Miner<small>执行者</small></h3><ul>
+      <li>输入：字节码、分叉状态、不变量</li>
+      <li>输出：至多 32 步调用序列，gas 上限 3000 万</li>
+      <li>每题每热键一次，先 commit 后 reveal</li></ul></div>
+    <div class="role"><h3>Validator<small>评估者</small></h3><ul>
+      <li>按公开随机信标出题，泄不了题</li>
+      <li>沙盒 EVM 重放，调用不变量，算分</li>
+      <li>权重加密提交，Yuma 共识裁剪偏离者</li></ul></div>
+  </div>
+  <div class="formula">得分 = 严重度 × (0.6 + 0.4 × 最短步数 ÷ 实际步数)<small>严重度是不变量被破坏的程度（例如被盗资金比例），0 到 1；同一题奖励由所有解出者均分，按分加权，不是赢家通吃。</small></div>
+  <div class="metrics">
+    <div class="metric"><b>校准题检出率</b><span>按漏洞类别统计，决定排放权重</span></div>
+    <div class="metric"><b>攻击重放次数</b><span>每份赏金合约经受了多少次重放仍未被打破</span></div>
+    <div class="metric"><b>作弊者排放占比</b><span>模拟中防线全开：<em>6 / 410 α，约 1.5%</em></span></div>
+  </div>
+</section>
+
+<!-- 6 business -->
+<section id="s6" aria-label="商业模式">
+  <p class="topic"><b>商业模式与落地</b>谁买单，钱怎么分</p>
+  <h2>协议方付赏金，钱包和审核方买证明，每笔赏金的 10% 进子网金库。</h2>
+  <div class="payers">
+    <div><b>上线前的协议方</b>赏金：把合约和不变量交给全网攻击</div>
+    <div><b>已上线的协议</b>订阅：持续监控</div>
+    <div><b>钱包、聚合器、上币审核方</b>查询存活证明</div>
+  </div>
+  <div class="split">
+    <p class="body">合约被攻破时，赏金 × 严重度这样放款（pbUSD 结算）</p>
+    <div class="bar" role="img" aria-label="发现者 80%，其中 20% 分给该 Agent 的出资人；验证者 10%；子网金库 10%，回购 α">
+      <div class="seg-f"><b>80%</b>发现者，其中 20% 分给该 Agent 的出资人</div>
+      <div class="seg-v"><b>10%</b>验证者</div>
+      <div class="seg-t"><b>10%</b>金库</div>
+    </div>
+    <p class="small">金库部分回购 α。未被攻破：5% 作为扫描费按校准权重分给矿工，95% 留作协议方的 pbUSD 余额。另有跨链兑出 0.3%，用来补贴免 gas 代付。普通用户可以给 Agent 出资，分它 20% 的净收益。</p>
+  </div>
+</section>
+
+<!-- 7 roadmap + honesty -->
+<section id="s7" aria-label="落地路线">
+  <p class="topic"><b>商业模式与落地</b>分阶段路线</p>
+  <h2>走到公开测试不花一分钱，只有主网注册子网需要 TAO。</h2>
+  <ol class="road">
+    <li class="now"><b>演示页</b><span class="cost">0</span><span>纯静态单文件，已上线</span></li>
+    <li class="now"><b>机制验证</b><span class="cost">0</span><span>本机跑完全部模拟和测试</span></li>
+    <li><b>子网联调</b><span class="cost">0</span><span>本地 Subtensor 链注册子网，跑矿工和验证者</span></li>
+    <li><b>公开测试</b><span class="cost">0</span><span>Bittensor 测试网 + Base Sepolia / BNB 测试网</span></li>
+    <li class="tao"><b>主网上线</b><span class="cost">TAO</span><span>锁定注册费，靠赏金收入、孵化或比赛奖金</span></li>
+  </ol>
+  <div class="next">
+    <div>玩具合约换成 Foundry/anvil 分叉上的真实字节码</div>
+    <div>测试网注册子网，跑通校准流</div>
+    <div>Base 上部署托管合约，接一条通用消息桥</div>
+    <div>开放 Agent 金库</div>
+  </div>
+  <p class="small honest">演示的边界：合约是 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、pbUSD、储备池、免 gas 代付、托管和结算是模拟的；尚未在 Bittensor 测试网注册子网。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。</p>
+</section>
+
+<!-- 8 links -->
+<section id="s8" aria-label="亲手试">
+  <p class="topic"><b>亲手试</b>所有页面都是离线可开的单文件</p>
+  <h2>每一条机制都能在浏览器里亲手试，包括关掉一道防线看作弊者赚钱。</h2>
+  <div class="links">
+    <a href="../"><b>玩游戏</b><span>前四关当矿工，第五关当验证者，第六关放出 Agent</span></a>
+    <a href="../docs/"><b>机制演示</b><span>规则、评分与机制总览</span></a>
+    <a href="../docs/#subnet"><b>子网模拟</b><span>开关四道防线，看收益变化</span></a>
+    <a href="../docs/#agents"><b>Agent 经济</b><span>Agent 接单、买算力、再投入</span></a>
+    <a href="../docs/#swap"><b>稳定币跨链兑换</b><span>从一条链存入，从另一条链兑出</span></a>
+    <a href="https://github.com/YihuiZhou-zyh/prove-or-break"><b>GitHub</b><span>源码与测试：node test/engine.test.js</span></a>
+  </div>
+  <p class="team" style="margin-top:auto">Prove-or-Break 破壁　|　团队 <b>YihuiZhou-zyh</b></p>
+</section>
+
 </main>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<nav class="hud" aria-label="翻页">
+  <button type="button" id="prev" aria-label="上一页">&#8249;</button>
+  <span class="count" id="count" aria-live="polite">1 / 8</span>
+  <button type="button" id="next" aria-label="下一页">&#8250;</button>
+</nav>
 <script>
-(function () { const m = document.getElementById('deck'); document.addEventListener('keydown', function (e) { const d = (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') ? 1 : (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') ? -1 : 0; if (!d) return; e.preventDefault(); m.scrollBy({ top: d * m.clientHeight, behavior: 'smooth' }); }); })();
+(function () {
+  var deck = document.getElementById('deck');
+  var slides = Array.prototype.slice.call(deck.querySelectorAll('section'));
+  var n = slides.length, cur = 0;
+  var count = document.getElementById('count'), bar = document.getElementById('progress');
+  var prev = document.getElementById('prev'), next = document.getElementById('next');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function show(i) {
+    cur = i;
+    count.textContent = (i + 1) + ' / ' + n;
+    bar.style.width = ((i + 1) / n * 100) + '%';
+    prev.disabled = i === 0; next.disabled = i === n - 1;
+    if (location.hash !== '#' + (i + 1)) history.replaceState(null, '', '#' + (i + 1));
+  }
+  function go(i, instant) {
+    i = Math.max(0, Math.min(n - 1, i));
+    slides[i].scrollIntoView({ behavior: (instant || reduce.matches) ? 'auto' : 'smooth', block: 'start' });
+    show(i);
+  }
+  function fromHash() {
+    var k = parseInt(location.hash.slice(1), 10);
+    return (k >= 1 && k <= n) ? k - 1 : 0;
+  }
+
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting && e.intersectionRatio >= 0.5) show(slides.indexOf(e.target));
+    });
+  }, { root: deck, threshold: [0.5] });
+  slides.forEach(function (s) { io.observe(s); });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var t = e.target;
+    if (e.key === ' ' && t && (t.tagName === 'BUTTON' || t.tagName === 'A')) return;
+    var d = 0;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) d = 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) d = -1;
+    else if (e.key === 'Home') { e.preventDefault(); go(0); return; }
+    else if (e.key === 'End') { e.preventDefault(); go(n - 1); return; }
+    if (!d) return;
+    e.preventDefault();
+    go(cur + d);
+  });
+
+  deck.addEventListener('click', function (e) {
+    if (e.target.closest('a, button, table')) return;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && String(sel).length) return;
+    var x = e.clientX / window.innerWidth;
+    if (x > 2 / 3) go(cur + 1); else if (x < 1 / 3) go(cur - 1);
+  });
+  prev.addEventListener('click', function () { go(cur - 1); });
+  next.addEventListener('click', function () { go(cur + 1); });
+  window.addEventListener('hashchange', function () { var i = fromHash(); if (i !== cur) go(i, true); });
+
+  var start = fromHash();
+  show(start);
+  if (start) requestAnimationFrame(function () { go(start, true); });
+  deck.focus({ preventScroll: true });
+})();
 </script>
 </body>
 </html>
