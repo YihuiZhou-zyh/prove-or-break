@@ -1,23 +1,34 @@
-// node build.js  ->  dist/ : index.html (redirect into the game), arena/ (the game), docs/ (explainer), deck/ (pitch deck)
+// node build.js  ->  dist/ : the game at the site root (src/pet), docs/ (explainer), deck/ (pitch deck)
 const fs = require('fs'), path = require('path');
-const engine = fs.readFileSync(path.join(__dirname, 'src/engine.js'), 'utf8');
-const tag = '<script src="engine.js"></script>';
-fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
-fs.copyFileSync(path.join(__dirname, 'src/index.html'), path.join(__dirname, 'dist/index.html')); // home: sends visitors straight into the one game
-for (const [src, out] of [['src/docs.html', 'dist/docs/index.html']]) {
-  const html = fs.readFileSync(path.join(__dirname, src), 'utf8');
-  if (!html.includes(tag)) throw new Error('engine script tag not found in ' + src);
-  fs.mkdirSync(path.dirname(path.join(__dirname, out)), { recursive: true });
-  fs.writeFileSync(path.join(__dirname, out), html.replace(tag, () => '<script>\n' + engine + '</script>'));
-  console.log('built ' + out);
+const R = (...p) => path.join(__dirname, ...p);
+const copyDir = (from, to, skip = []) => {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (skip.includes(e.name) || e.name === '.DS_Store' || /^(test-|zz-)/.test(e.name)) continue; // no test or scratch files on the public site
+    const a = path.join(from, e.name), b = path.join(to, e.name);
+    if (e.isDirectory()) copyDir(a, b, skip); else fs.copyFileSync(a, b);
+  }
+};
+
+fs.rmSync(R('dist'), { recursive: true, force: true });
+
+// 1. the game: ES modules + sim.js, copied as-is (no bundling)
+copyDir(R('src/pet'), R('dist'), ['SPEC.md']);
+console.log('built dist/ (game)');
+
+// 2. docs: one self-contained page with the simulation core inlined
+const inline = [['<script src="sim.js"></script>', 'src/pet/sim.js'], ['<script src="engine.js"></script>', 'archive/engine.js']];
+{
+  let html = fs.readFileSync(R('src/docs.html'), 'utf8');
+  const hit = inline.find(([tag, file]) => html.includes(tag) && fs.existsSync(R(file)));
+  if (!hit) throw new Error('src/docs.html: no known core script tag found');
+  html = html.replace(hit[0], () => '<script>\n' + fs.readFileSync(R(hit[1]), 'utf8') + '</script>');
+  fs.mkdirSync(R('dist/docs'), { recursive: true });
+  fs.writeFileSync(R('dist/docs/index.html'), html);
+  console.log('built dist/docs/index.html (inlined ' + hit[1] + ')');
 }
 
-// demo deck: a plain static page
-if (fs.existsSync(path.join(__dirname, 'src/deck.html'))) { fs.mkdirSync(path.join(__dirname, 'dist/deck'), { recursive: true }); fs.copyFileSync(path.join(__dirname, 'src/deck.html'), path.join(__dirname, 'dist/deck/index.html')); console.log('built dist/deck/index.html'); }
-// 3D arena game: copy as-is (ES modules, served over http) plus the engine
-const copyDir = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { const a = path.join(from, e.name), b = path.join(to, e.name); if (e.isDirectory()) copyDir(a, b); else fs.copyFileSync(a, b); } };
-if (fs.existsSync(path.join(__dirname, 'src/arena/index.html'))) {
-  copyDir(path.join(__dirname, 'src/arena'), path.join(__dirname, 'dist/arena'));
-  fs.copyFileSync(path.join(__dirname, 'src/engine.js'), path.join(__dirname, 'dist/arena/engine.js'));
-  console.log('built dist/arena/');
-}
+// 3. pitch deck: a plain static page
+fs.mkdirSync(R('dist/deck'), { recursive: true });
+fs.copyFileSync(R('src/deck.html'), R('dist/deck/index.html'));
+console.log('built dist/deck/index.html');

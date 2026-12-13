@@ -2,13 +2,41 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>破壁 Breaker</title>
-<meta http-equiv="refresh" content="0; url=arena/">
-<style>html, body { height: 100%; margin: 0; background: #050404; color: #f2f2f2; font: 18px/1.6 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; display: grid; place-items: center; } a { color: #e9f4a4; }</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>智宠擂台 Pet Arena</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #f2f2f2; touch-action: none; overscroll-behavior: none; }
+  body { font-family: ui-rounded, "SF Pro Rounded", "Yuanti SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #nogl { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; text-align: center; padding: 24px; }
+  #boot { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; transition: opacity .5s; }
+  #boot i { width: 46px; height: 54px; border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%; background: #f2f2f2; animation: bootw 1s ease-in-out infinite; }
+  @keyframes bootw { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+</style>
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="meta.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
 </head>
 <body>
-<p>正在进入游戏。<a href="arena/">没有自动跳转请点这里</a></p>
-<script>location.replace('arena/' + location.search + location.hash);</script>
+<canvas id="stage" tabindex="0" aria-label="擂台"></canvas>
+<div id="boot"><i></i></div>
+<div id="ui-root"></div>
+<div id="meta-root"></div>
+<div id="nogl"><div>这个浏览器不支持 3D，换一个浏览器试试。</div><div>WebGL is not available.</div></div>
+<script>
+  (function () {
+    var ok = false;
+    try { var c = document.createElement('canvas'); ok = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { ok = false; }
+    window.__noGL = !ok;
+    if (!ok) { document.getElementById('nogl').style.display = 'flex'; document.getElementById('stage').style.display = 'none'; }
+    window.addEventListener('error', function (e) { window.__err = document.title = 'ERR:' + (e.message || e) + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || ''); });
+    window.addEventListener('unhandledrejection', function (e) { window.__err = document.title = 'ERR(promise):' + (e.reason && (e.reason.stack || e.reason.message) || e.reason); });
+  })();
+</script>
+<script src="sim.js"></script>
+<script type="module" src="game.js"></script>
 </body>
 </html>

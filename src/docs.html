@@ -3,670 +3,949 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prove-or-Break 破壁 机制说明</title>
-<meta name="claude:search" content="Prove-or-Break 破壁 visual explainer: a picture-led page for a Bittensor subnet design for smart-contract security, where AI miner agents submit replayable call sequences that break a contract invariant and validators replay them deterministically. An animated overview map (stablecoins from BNB Chain, Base and Robinhood Chain plus a simulated fiat top-up partner into a reserve pool that mints pbUSD, a game with AI robots, the subnet loop task, miner, validator replay, reward, and proofs flowing back); a step-through epoch simulation with four defence switches and a cumulative emissions chart; an animated agent money-flow map with a simulated transaction ticker; a simulated cross-chain stablecoin swap with reserve gauges and simulated fiat top-up; and anti-cheat attack/defence pictograms. Simplified Chinese, dark interface; everything financial is simulated; links back to the game at the site root.">
+<title>智宠擂台 Pet Arena · 看图看懂</title>
+<meta name="claude:search" content="智宠擂台 Pet Arena visual explainer: cute AI pets with tiny neural-network brains wrestle sumo-style on a round ring; training makes them visibly smarter; every match is deterministic so referees (validators) verify results by replaying them; a Bittensor subnet where the pet brain is the miner's model and a replayed round-robin tournament sets weights and emissions. Live toys driven by the real PetSim core: an overview map plus a live match, a training toy with a level ladder, fitness line, brain diagram and before/after view, owner prompts, a replay-verification toy with a tamper button, a mini tournament with defence switches and a 41/41/18 emission split, and a simulated pbUSD money flow with top-up, withdrawal and cross-chain swap. Simplified Chinese, dark interface; ledger, bridge, pbUSD, fiat top-up and paymaster are simulated.">
 <style>
 /*
-  Direction: "the circuit of evidence". Every idea is a wire with things travelling on it:
-  lime = money, green = valid proof / honest, red = attack, blue = tasks. Text is labels, not paragraphs.
-  The one memorable element is the overview map; everything else stays quiet.
+  Direction: "the ring is the page". Every section is a small live toy around one round sumo ring.
+  Pets are the deck's blobs (lime = yours, blue = rival, grey = referee). Colour = meaning:
+  lime money / your pet, green verified, red rejected or cheating, blue the rival and tasks.
+  The memorable element is the replay-verification card with three referees; the rest stays quiet.
   No external fonts or hosts: page must work offline in mainland China.
 */
 :root {
   color-scheme: dark;
-  --ink: #000000; --ink2: #0a0a0a; --slab: #141414; --slab2: #1e1e1e; --rule: #262626; --rule2: #3a3a3a;
-  --paper: #ffffff; --mute: #bababa; --faint: #7d7d7d;
-  --seal: #d15168; --seal-soft: rgba(209,81,104,.16); --jade: #5ba87e; --jade-soft: rgba(91,168,126,.15); --brass: #e9f4a4; --brass-soft: rgba(233,244,164,.12); --sky: #7f8df8; --sky-soft: rgba(127,141,248,.14);
-  --body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
+  --k0: #000000; --k1: #050404; --k2: #111111; --slab: #141414; --slab2: #1e1e1e; --ln: #262626; --ln2: #3a3a3a;
+  --w: #f2f2f2; --g1: #bababa; --g2: #e0e0e0; --faint: #7d7d7d;
+  --lime: #e9f4a4; --lime-soft: rgba(233,244,164,.12); --blue: #4257f5; --sky: #7f8df8; --blue-soft: rgba(66,87,245,.18);
+  --red: #d15168; --red-soft: rgba(209,81,104,.16); --green: #5ba87e; --green-soft: rgba(91,168,126,.16);
+  --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-html, body { margin: 0; background: var(--ink); color: var(--paper); font: 15px/1.6 var(--body); overflow-x: hidden; }
+html, body { margin: 0; background: var(--k0); color: var(--w); font: 15px/1.6 var(--sans); overflow-x: hidden; }
 h1, h2, h3 { margin: 0; text-wrap: balance; }
-h2 { font: 800 26px/1.25 var(--body); letter-spacing: .01em; }
-h3 { font: 600 15px/1.4 var(--body); }
+h2 { font: 800 28px/1.25 var(--sans); }
+h3 { font: 700 16px/1.4 var(--sans); }
 p { margin: 0; }
-a { color: var(--sky); }
-:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
-.mute { color: var(--mute); } .small { font-size: 13px; } .mono { font-family: var(--mono); } .num { font-variant-numeric: tabular-nums; text-align: right; }
+a { color: var(--lime); }
+:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+.mute { color: var(--g1); } .small { font-size: 13px; } .mono { font-family: var(--mono); } .num { font-variant-numeric: tabular-nums; }
 .term { font-size: 12px; color: var(--faint); font-weight: 400; margin-left: 6px; }
+.sim { display: inline-block; font-size: 11.5px; color: #000; background: var(--lime); border-radius: 4px; padding: 0 6px; line-height: 18px; font-weight: 700; vertical-align: 2px; }
+.hide { display: none !important; }
 
-header { position: sticky; top: 0; z-index: 5; background: rgba(0,0,0,.92); border-bottom: 1px solid var(--rule); backdrop-filter: blur(6px); }
+header { position: sticky; top: 0; z-index: 5; background: rgba(0,0,0,.92); border-bottom: 1px solid var(--ln); backdrop-filter: blur(6px); }
 .top { max-width: 1240px; margin: 0 auto; padding: 10px 20px 0; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }
-.brand { display: flex; align-items: center; gap: 12px; }
-.chop { display: inline-grid; place-items: center; width: 38px; height: 38px; background: var(--paper); color: var(--ink); font: 900 14px/1 var(--body); border-radius: 50%; writing-mode: vertical-rl; }
-.brand .nm { font: 700 16px/1.2 var(--body); }
-.brand .tl { display: block; color: var(--mute); font-size: 12.5px; }
-.links { display: flex; gap: 8px; }
-.back { font-size: 13.5px; color: var(--paper); text-decoration: none; padding: 5px 12px; border: 1px solid var(--rule2); border-radius: 999px; }
-.back:hover { border-color: var(--brass); }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.brand svg { width: 40px; height: 40px; color: var(--lime); }
+.brand .nm { font: 800 17px/1.2 var(--sans); }
+.brand .tl { display: block; color: var(--g1); font-size: 12.5px; font-weight: 400; }
+.links { display: flex; gap: 8px; flex-wrap: wrap; }
+.pillink { font-size: 13.5px; color: var(--w); text-decoration: none; padding: 5px 12px; border: 1px solid var(--ln2); border-radius: 999px; }
+.pillink:hover { border-color: var(--lime); }
 nav { max-width: 1240px; margin: 0 auto; padding: 0 12px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-nav a { padding: 10px 12px 9px; color: var(--mute); text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; font-size: 14.5px; }
-nav a:hover { color: var(--paper); }
-nav a.on { color: var(--paper); border-color: var(--brass); }
+nav a { padding: 10px 12px 9px; color: var(--g1); text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; font-size: 14.5px; }
+nav a:hover { color: var(--w); }
+nav a.on { color: var(--w); border-color: var(--lime); }
 
-main { padding: 26px 20px 64px; max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 30px; }
+main { padding: 26px 20px 64px; max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
 .lead { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; }
-.lead h1 { font: 800 clamp(26px, 4vw, 44px)/1.15 var(--body); max-width: 20em; }
-.lead h2 + p, .lead h1 + p { margin-top: 8px; color: var(--mute); max-width: 46em; }
+.lead > div { flex: 1 1 420px; min-width: 0; }
+.lead h1 { font: 800 clamp(26px, 4vw, 42px)/1.18 var(--sans); max-width: 20em; }
+.lead p { margin-top: 8px; color: var(--g1); max-width: 46em; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .grid { display: grid; gap: 16px; min-width: 0; }
-.g2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 900px) { .g2, .g3 { grid-template-columns: minmax(0, 1fr); } .g4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-@media (max-width: 480px) { .g4 { grid-template-columns: minmax(0, 1fr); } }
-.panel { background: var(--slab); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; min-width: 0; }
-.stage { background: radial-gradient(ellipse at 50% 0%, #161616, #050505 70%); border: 1px solid var(--rule); border-radius: 18px; padding: 10px; min-width: 0; }
+.g2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g12 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+@media (max-width: 900px) { .g2, .g3, .g12 { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--slab); border: 1px solid var(--ln); border-radius: 16px; padding: 16px; min-width: 0; }
+.stage { background: radial-gradient(ellipse at 50% 0%, #161616, #050505 70%); border: 1px solid var(--ln); border-radius: 20px; padding: 12px; min-width: 0; }
 
-button, .btn { font: inherit; color: var(--paper); background: var(--slab2); border: 1px solid var(--rule2); border-radius: 999px; padding: 8px 16px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; line-height: 1.2; }
-button:hover, .btn:hover { border-color: var(--mute); }
-button[disabled] { opacity: .45; cursor: not-allowed; }
-.go { background: var(--brass); border-color: var(--brass); color: #000; font-weight: 700; }
+button { font: inherit; color: var(--w); background: var(--slab2); border: 1px solid var(--ln2); border-radius: 999px; padding: 8px 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; line-height: 1.2; }
+button:hover { border-color: var(--g1); }
+button[disabled] { opacity: .4; cursor: not-allowed; }
+.go { background: var(--lime); border-color: var(--lime); color: #000; font-weight: 700; }
 .go:hover { background: #f3fbc8; }
-button.sel { background: var(--paper); color: #000; border-color: var(--paper); font-weight: 600; }
+button.sel { background: var(--w); color: #000; border-color: var(--w); font-weight: 600; }
+button.warnb { border-color: var(--red); color: #f3b3c0; }
+.chip { font-size: 13px; padding: 5px 12px; }
 .ico { width: 18px; height: 18px; flex: none; }
+.btnlink { font: inherit; color: var(--w); background: var(--slab2); border: 1px solid var(--ln2); border-radius: 999px; padding: 8px 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; }
+.btnlink.go { background: var(--lime); color: #000; font-weight: 700; border-color: var(--lime); }
 
-.pill { display: inline-block; padding: 0 9px; border-radius: 999px; font-size: 12px; line-height: 20px; border: 1px solid var(--rule2); color: var(--mute); white-space: nowrap; }
-.pill.good { color: var(--jade); border-color: var(--jade); } .pill.bad { color: var(--seal); border-color: var(--seal); } .pill.warn { color: var(--brass); border-color: var(--brass); }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; } .c-bsc { background: #f0b90b; } .c-base { background: #4c8dff; } .c-hood { background: #b9e34a; } .c-subnet { background: var(--jade); } .c-bridge { background: #c58bff; } .c-fiat { background: #ffffff; }
-
-details { border-top: 1px solid var(--rule); padding-top: 10px; }
-summary { cursor: pointer; color: var(--mute); font-size: 14px; list-style: none; display: inline-flex; gap: 8px; align-items: center; }
+details { border-top: 1px solid var(--ln); padding-top: 10px; }
+summary { cursor: pointer; color: var(--g1); font-size: 14px; list-style: none; display: inline-flex; gap: 8px; align-items: center; }
 summary::-webkit-details-marker { display: none; }
-summary::before { content: "+"; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--rule2); border-radius: 50%; font-size: 13px; }
+summary::before { content: "+"; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--ln2); border-radius: 50%; font-size: 13px; }
 details[open] summary::before { content: "−"; }
-details > div { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
-details p { color: var(--mute); max-width: 72ch; font-size: 14px; }
-.honest { border: 1px dashed var(--brass); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; color: var(--mute); }
-.honest b { color: var(--brass); }
-.sim { display: inline-block; font-size: 11.5px; color: #000; background: var(--brass); border-radius: 4px; padding: 0 6px; line-height: 18px; font-weight: 600; vertical-align: 2px; }
-
+details > div { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+details p, details li { color: var(--g1); max-width: 72ch; font-size: 14px; }
+.honest { border: 1px dashed var(--lime); border-radius: 14px; padding: 12px 14px; font-size: 13.5px; color: var(--g1); }
+.honest b { color: var(--lime); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; } .c-bsc { background: #f0b90b; } .c-base { background: #4c8dff; } .c-hood { background: #b9e34a; } .c-fiat { background: #fff; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-th { text-align: left; color: var(--faint); font-weight: 500; font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--rule2); white-space: nowrap; }
-td { padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
-tr:last-child td { border-bottom: 0; }
+th { text-align: left; color: var(--faint); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--ln2); white-space: nowrap; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--ln); }
 .scroll { overflow-x: auto; max-width: 100%; }
 
-/* flow diagrams */
+/* diagrams */
 .fsvg { width: 100%; height: auto; display: block; }
-.fsvg .tall, .fsvg.tall { display: none; }
-.fsvg text { font-family: var(--body); }
+.fsvg text, .ring text, .brain text { font-family: var(--sans); }
 .fsvg .nl { font-size: 15px; font-weight: 700; fill: #fff; }
-.fsvg .ns { font-size: 11.5px; fill: var(--mute); }
-.fsvg .nv { font-size: 19px; font-weight: 800; fill: var(--brass); font-variant-numeric: tabular-nums; }
+.fsvg .ns { font-size: 11.5px; fill: var(--g1); }
+.fsvg .nv { font-size: 19px; font-weight: 800; fill: var(--lime); }
 .fsvg .el { font-size: 12px; font-weight: 600; }
-.fsvg .elbg { fill: #000; }
 .wide-only { display: block; } .tall-only { display: none; }
 @media (max-width: 720px) { .wide-only { display: none; } .tall-only { display: block; } }
 @media (prefers-reduced-motion: reduce) { .mv { display: none; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+.ringbox { position: relative; width: 100%; max-width: 420px; margin: 0 auto; }
+.ring { width: 100%; height: auto; display: block; }
+.cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--g1); margin-top: 6px; flex-wrap: wrap; }
+.who { display: inline-flex; align-items: center; gap: 6px; }
+.who svg { width: 26px; height: 26px; }
+.av { width: 34px; height: 34px; flex: none; }
+.pcard { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; background: var(--slab); border: 1px solid var(--ln); }
+.pcard svg.av { width: 54px; height: 54px; }
+.pcard b { display: block; font-size: 16px; }
+.pcard span { color: var(--g1); font-size: 13.5px; }
 
-/* pictogram cards */
-.pcard { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 14px; background: var(--slab); border: 1px solid var(--rule); }
-.pcard .bigico { width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center; }
-.pcard .bigico svg { width: 30px; height: 30px; }
-.pcard b { display: block; font-size: 17px; }
-.pcard span { color: var(--mute); font-size: 13.5px; }
-.t-red { background: var(--seal-soft); color: var(--seal); } .t-green { background: var(--jade-soft); color: var(--jade); } .t-lime { background: var(--brass-soft); color: var(--brass); } .t-blue { background: var(--sky-soft); color: var(--sky); }
+/* learn */
+.ladder { display: flex; flex-direction: column-reverse; gap: 4px; }
+.rung { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 8px; align-items: center; padding: 5px 10px; border-radius: 10px; background: #161616; font-size: 13px; color: var(--faint); }
+.rung.got { background: var(--lime-soft); color: var(--lime); }
+.rung.next { outline: 1px dashed var(--lime); color: var(--w); }
+.rung b { font-variant-numeric: tabular-nums; }
+.bigstat { font: 800 40px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--lime); }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { font: 11px var(--sans); fill: var(--g1); }
+.brain { width: 100%; height: auto; display: block; }
+.prompt { display: flex; gap: 8px; flex-wrap: wrap; }
+.prompt input { flex: 1 1 220px; min-width: 0; font: inherit; color: var(--w); background: #0c0c0c; border: 1px solid var(--ln2); border-radius: 12px; padding: 9px 12px; }
+.got-chip { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--lime-soft); color: var(--lime); }
+.vs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.badge { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+.badge.win { background: var(--green); color: #000; } .badge.lose { background: #333; color: var(--g1); }
+
+/* verify */
+.ticket { position: relative; background: #f2f2f2; color: #000; border-radius: 18px; padding: 18px 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.ticket::before, .ticket::after { content: ""; position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: #050505; transform: translateY(-50%); }
+.ticket::before { left: -11px; } .ticket::after { right: -11px; }
+.ticket .f { display: flex; flex-direction: column; gap: 2px; }
+.ticket .k { font-size: 12px; color: #555; }
+.ticket .v { font: 700 18px/1.2 var(--mono); }
+.ticket .v.big { font-size: 26px; }
+.ticket .tam { background: #ffd6de; border-radius: 6px; padding: 0 4px; color: #a01d38; }
+.ticket .f.wide { grid-column: 1 / -1; flex-direction: row; gap: 10px; align-items: center; }
+.ticket .wide svg { width: 36px; height: 36px; }
+.refs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 520px) { .refs { gap: 6px; } }
+.ref { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; background: var(--slab); border: 2px solid var(--ln); text-align: center; font-size: 12.5px; color: var(--g1); }
+.ref svg.av { width: 64px; height: 62px; }
+.ref .mark { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #222; color: #555; font-weight: 900; font-size: 22px; }
+.ref.ok { border-color: var(--green); } .ref.ok .mark { background: var(--green); color: #000; }
+.ref.no { border-color: var(--red); } .ref.no .mark { background: var(--red); color: #fff; }
+.ref.wait .mark { background: #333; color: var(--g1); }
+.digests { display: flex; flex-wrap: wrap; gap: 6px; }
+.digests span { font: 600 13px var(--mono); background: var(--green-soft); color: var(--green); padding: 2px 8px; border-radius: 6px; }
 
 /* subnet */
-.loopwrap { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 18px; align-items: start; }
-@media (max-width: 900px) { .loopwrap { grid-template-columns: minmax(0, 1fr); } .ring { max-width: 330px; margin: 0 auto; } }
-.ring { width: 100%; height: auto; display: block; }
-.ring text { font-family: var(--body); }
-.board { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 13px; }
-.board th { border: 0; padding: 2px 8px; }
-.board td { background: var(--slab); border: 0; padding: 7px 6px; vertical-align: middle; white-space: nowrap; }
-.board td:first-child { border-radius: 10px 0 0 10px; } .board td:last-child { border-radius: 0 10px 10px 0; }
-.board tr.hot td { background: linear-gradient(90deg, rgba(209,81,104,.30), rgba(209,81,104,.08)); }
-.board tr.hot td:first-child { box-shadow: inset 3px 0 0 var(--seal); }
-.board .dim { opacity: .18; }
-.board .now { box-shadow: inset 0 -2px 0 var(--brass); }
-.who { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.who svg { width: 22px; height: 22px; }
-.minibar { display: inline-block; height: 8px; border-radius: 4px; background: var(--jade); vertical-align: middle; min-width: 2px; }
-.minibar.atk { background: var(--seal); }
-.sq { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; margin-right: 3px; font-size: 12px; font-weight: 800; background: #262626; color: #555; }
-.sq.ok { background: var(--jade); color: #000; } .sq.stolen { background: var(--seal); color: #fff; } .sq.fake { background: transparent; border: 2px dashed var(--seal); color: var(--seal); }
-.steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; counter-reset: s; }
+.steps span { counter-increment: s; font-size: 13px; padding: 4px 12px 4px 8px; border-radius: 999px; background: #161616; color: var(--faint); }
+.steps span::before { content: counter(s); display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #262626; margin-right: 6px; font-size: 11px; }
+.steps span.on { background: var(--lime); color: #000; font-weight: 700; } .steps span.on::before { background: #000; color: var(--lime); }
+.steps span.done { color: var(--g1); } .steps span.done::before { background: var(--green); color: #000; }
+.miners { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 900px) { .miners { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .miners { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.miner { padding: 10px 8px; border-radius: 14px; background: var(--slab); border: 1px solid var(--ln); text-align: center; font-size: 12.5px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.miner.cheat { border-color: rgba(209,81,104,.55); }
+.miner.hot { background: linear-gradient(180deg, rgba(209,81,104,.35), var(--slab)); border-color: var(--red); box-shadow: 0 0 18px rgba(209,81,104,.35); }
+.miner .env { font: 600 11.5px var(--mono); color: var(--g1); background: #1f1f1f; border-radius: 6px; padding: 1px 6px; }
+.miner b { font-size: 13.5px; }
+.mx { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.mx td, .mx th { border: 0; padding: 0; text-align: center; }
+.mx th { color: var(--g1); font-weight: 500; padding: 0 4px; white-space: nowrap; }
+.mx td { width: 40px; height: 30px; border-radius: 6px; background: #1a1a1a; color: #000; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mx td.self { background: transparent; }
+.mx td.pend { background: #141414; color: #444; }
+.bars { display: flex; flex-direction: column; gap: 6px; }
+.bar { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 4.5em; gap: 8px; align-items: center; font-size: 13px; }
+.bar .tr { height: 14px; border-radius: 7px; background: #1c1c1c; overflow: hidden; position: relative; }
+.bar .tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--green); transition: width .4s; }
+.bar .tr i.claim { background: transparent; border: 2px dashed var(--red); }
+.bar .tr i.atk { background: var(--red); }
+.bar .tr i.alpha { background: var(--lime); }
 .switches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 1000px) { .switches { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 520px) { .switches { grid-template-columns: minmax(0, 1fr); } }
-.sw { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: var(--slab); border: 1px solid var(--rule); cursor: pointer; }
+.sw { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--slab); border: 1px solid var(--ln); cursor: pointer; }
 .sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.sw:has(input:focus-visible) { outline: 2px solid var(--brass); outline-offset: 2px; }
-.knob { width: 64px; height: 34px; border-radius: 999px; background: var(--jade); position: relative; transition: background .2s; flex: none; }
+.sw:has(input:focus-visible) { outline: 3px solid var(--sky); outline-offset: 2px; }
+.knob { width: 64px; height: 34px; border-radius: 999px; background: var(--green); position: relative; flex: none; transition: background .2s; }
 .knob::after { content: ""; position: absolute; top: 4px; left: 34px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .2s; }
-.sw.off { border-color: var(--seal); background: linear-gradient(180deg, rgba(209,81,104,.18), var(--slab)); }
+.sw.off { border-color: var(--red); background: linear-gradient(180deg, rgba(209,81,104,.18), var(--slab)); }
 .sw.off .knob { background: #3a3a3a; } .sw.off .knob::after { left: 4px; }
-.sw .nm { font-weight: 700; font-size: 16px; }
-.foe { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--mute); }
-.foe .face { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #1f1f1f; color: #555; flex: none; }
-.foe .face svg { width: 24px; height: 24px; }
-.sw.off .foe .face { background: var(--seal); color: #fff; box-shadow: 0 0 18px rgba(209,81,104,.7); }
-.foebar { height: 10px; border-radius: 5px; background: #222; overflow: hidden; }
-.foebar i { display: block; height: 100%; background: var(--seal); transition: width .4s; }
-.chart { width: 100%; height: auto; display: block; }
-.chart text { font: 11px var(--body); fill: var(--mute); }
-.chart .lbl { font-size: 12px; font-weight: 600; }
-.big { font: 800 34px/1.1 var(--body); font-variant-numeric: tabular-nums; }
-.big.bad { color: var(--seal); } .big.good { color: var(--jade); } .big.lime { color: var(--brass); }
-.figs { display: flex; flex-wrap: wrap; gap: 8px 36px; }
-.figs .l { font-size: 12.5px; color: var(--mute); }
+.sw .nm { font-weight: 800; font-size: 16px; }
+.sw .gain { font-size: 13px; color: var(--g1); }
+.sw .gain b { color: var(--w); }
+.sw.off .gain b { color: var(--red); }
+.pill { display: inline-block; padding: 0 9px; border-radius: 999px; font-size: 12px; line-height: 20px; border: 1px solid var(--ln2); color: var(--g1); }
+.pill.good { color: var(--green); border-color: var(--green); } .pill.bad { color: var(--red); border-color: var(--red); }
+.split { display: flex; height: 26px; border-radius: 13px; overflow: hidden; font-size: 12.5px; font-weight: 700; color: #000; }
+.split i { display: grid; place-items: center; font-style: normal; }
 
-/* agents */
+/* money */
+.tanks { display: flex; gap: 14px; align-items: flex-end; justify-content: space-around; }
+.tank { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12.5px; }
+.tank .glass { width: 54px; height: 130px; border: 2px solid var(--ln2); border-radius: 12px; position: relative; overflow: hidden; background: #0c0c0c; }
+.tank .glass i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #f3fbc8, var(--lime)); transition: height .5s; }
+.tank.hit .glass { border-color: var(--lime); }
 .ticker { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.ticker div { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 6px 10px; background: var(--slab); border-radius: 8px; }
+.ticker div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 6px 10px; background: var(--slab); border-radius: 8px; }
 .ticker .hx { font-family: var(--mono); color: var(--faint); font-size: 12px; }
-.ticker .tx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }
-.agent { display: flex; flex-direction: column; gap: 8px; }
-.agent .hd { display: flex; gap: 10px; align-items: center; }
-.agent .hd svg { width: 34px; height: 34px; color: var(--jade); }
-.meter { height: 8px; border-radius: 4px; background: #222; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--sky); }
-.log { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; font-size: 13px; }
-.log div { padding: 5px 0; border-bottom: 1px dashed var(--rule); overflow-wrap: anywhere; }
-.log .pay { color: var(--jade); } .log .good { color: #f3b3c0; } .log .warn { color: var(--brass); } .log .new { color: var(--brass); } .log .up { color: var(--sky); }
-
-/* swap */
-.chainpick { display: flex; flex-wrap: wrap; gap: 8px; }
-.quote { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.quote .arrow { color: var(--brass); font-size: 28px; }
-.tanks { display: flex; gap: 18px; align-items: flex-end; justify-content: space-around; }
-.tank { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
-.tank .glass { width: 64px; height: 150px; border: 2px solid var(--rule2); border-radius: 12px; position: relative; overflow: hidden; background: #0c0c0c; }
-.tank .glass i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #f3fbc8, var(--brass)); transition: height .6s; }
-.tank .glass::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed rgba(255,255,255,.18); }
-.tank.from .glass { border-color: var(--jade); } .tank.to .glass { border-color: var(--sky); }
-.tank .delta { font-weight: 700; min-height: 1.4em; }
-.stackbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; }
-.stackbar i { display: block; height: 100%; }
+.ticker .tx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--g1); }
+.okline { color: var(--green); font-size: 13px; }
+.errline { color: var(--red); font-size: 13px; }
 
 /* design */
 .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 760px) { .pairs { grid-template-columns: minmax(0, 1fr); } }
-.pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; padding: 14px; border-radius: 14px; background: var(--slab); border: 1px solid var(--rule); }
+.pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; padding: 14px; border-radius: 16px; background: var(--slab); border: 1px solid var(--ln); }
 .pair .side { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; font-size: 13.5px; }
-.pair .side .bigico { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; }
-.pair .side .bigico svg { width: 30px; height: 30px; }
-.pair .mid { color: var(--faint); font-size: 22px; }
-.pair.risk { border-color: rgba(233,244,164,.4); }
-.seq { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; counter-reset: s; }
-@media (max-width: 760px) { .seq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.seq div { position: relative; padding: 14px 12px 12px; border-radius: 14px; background: var(--slab); text-align: center; font-size: 13px; color: var(--mute); }
-.seq div::before { counter-increment: s; content: counter(s); position: absolute; top: 8px; left: 10px; font: 700 12px var(--mono); color: var(--faint); }
-.seq svg { width: 32px; height: 32px; display: block; margin: 0 auto 6px; }
-.seq b { display: block; color: #fff; font-size: 14px; }
+.pair .bigico { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; }
+.pair .bigico svg { width: 30px; height: 30px; }
+.pair .mid { color: var(--faint); }
+.pair.risk { border-style: dashed; border-color: rgba(233,244,164,.45); }
+.t-red { background: var(--red-soft); color: var(--red); } .t-green { background: var(--green-soft); color: var(--green); } .t-lime { background: var(--lime-soft); color: var(--lime); }
+.roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .roles { grid-template-columns: minmax(0, 1fr); } }
+.role { padding: 16px; border-radius: 16px; background: var(--slab); border: 1px solid var(--ln); display: flex; gap: 12px; align-items: flex-start; }
+.role svg.av { width: 56px; height: 54px; }
+.role b { display: block; font-size: 16px; }
+.role span { font-size: 13.5px; color: var(--g1); }
 
-@media (max-width: 560px) { main { padding: 18px 12px 48px; gap: 24px; } .top { padding: 8px 12px 0; } .brand .tl { display: none; } h2 { font-size: 22px; } }
+@media (max-width: 560px) { main { padding: 18px 12px 48px; gap: 22px; } .top { padding: 8px 12px 0; } .brand .tl { display: none; } h2 { font-size: 23px; } .ticket { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="pet" viewBox="0 0 120 116">
+      <ellipse cx="60" cy="110" rx="40" ry="4" fill="#262626"/>
+      <path d="M60 19V8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="60" cy="6" r="4.5" fill="currentColor"/>
+      <path d="M60 18C92 18 113 44 113 75C113 99 93 106 60 106C27 106 7 99 7 75C7 44 28 18 60 18Z" fill="currentColor"/>
+      <ellipse cx="34" cy="38" rx="10" ry="5.5" fill="#ffffff" opacity=".4" transform="rotate(-32 34 38)"/>
+      <ellipse cx="44" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+      <ellipse cx="78" cy="63" rx="14" ry="16" fill="#ffffff" stroke="#000" stroke-width="2.5"/>
+      <circle cx="49" cy="64" r="7.5" fill="#000"/><circle cx="83" cy="64" r="7.5" fill="#000"/>
+      <circle cx="51.5" cy="60.5" r="2.4" fill="#fff"/><circle cx="85.5" cy="60.5" r="2.4" fill="#fff"/>
+      <ellipse cx="24" cy="84" rx="7" ry="4" fill="#d15168" opacity=".55"/><ellipse cx="97" cy="84" rx="7" ry="4" fill="#d15168" opacity=".55"/>
+      <path d="M51 88q10 9 20 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ref" viewBox="0 0 120 116">
+      <clipPath id="refBody"><path d="M60 18C92 18 113 44 113 75C113 99 93 106 60 106C27 106 7 99 7 75C7 44 28 18 60 18Z"/></clipPath>
+      <ellipse cx="60" cy="110" rx="40" ry="4" fill="#262626"/>
+      <path d="M60 18C92 18 113 44 113 75C113 99 93 106 60 106C27 106 7 99 7 75C7 44 28 18 60 18Z" fill="#e0e0e0"/>
+      <g clip-path="url(#refBody)" fill="#111"><rect x="20" y="88" width="12" height="30"/><rect x="44" y="88" width="12" height="30"/><rect x="68" y="88" width="12" height="30"/><rect x="92" y="88" width="12" height="30"/></g>
+      <path d="M22 40C28 14 92 14 98 40Z" fill="#111"/><rect x="64" y="36" width="46" height="7" rx="3.5" fill="#111"/>
+      <ellipse cx="44" cy="60" rx="11" ry="13" fill="#fff" stroke="#000" stroke-width="2.5"/><ellipse cx="76" cy="60" rx="11" ry="13" fill="#fff" stroke="#000" stroke-width="2.5"/>
+      <circle cx="44" cy="62" r="5.5" fill="#000"/><circle cx="76" cy="62" r="5.5" fill="#000"/>
+      <path d="M53 78h12" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+      <rect x="64" y="74" width="16" height="8" rx="4" fill="#e9f4a4" stroke="#000" stroke-width="1.5"/>
+    </symbol>
+    <symbol id="refz" viewBox="0 0 120 116">
+      <clipPath id="refzBody"><path d="M60 18C92 18 113 44 113 75C113 99 93 106 60 106C27 106 7 99 7 75C7 44 28 18 60 18Z"/></clipPath>
+      <ellipse cx="60" cy="110" rx="40" ry="4" fill="#262626"/>
+      <path d="M60 18C92 18 113 44 113 75C113 99 93 106 60 106C27 106 7 99 7 75C7 44 28 18 60 18Z" fill="#bababa"/>
+      <g clip-path="url(#refzBody)" fill="#111"><rect x="20" y="88" width="12" height="30"/><rect x="44" y="88" width="12" height="30"/><rect x="68" y="88" width="12" height="30"/><rect x="92" y="88" width="12" height="30"/></g>
+      <path d="M22 40C28 14 92 14 98 40Z" fill="#111"/>
+      <path d="M34 60q10 7 20 0M66 60q10 7 20 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="60" cy="78" rx="5" ry="4" fill="#000"/>
+    </symbol>
+  </defs>
+</svg>
 <header>
   <div class="top">
-    <div class="brand"><span class="chop" aria-hidden="true">破壁</span><div><span class="nm">Prove-or-Break 破壁</span><span class="tl">看图了解这个 Bittensor 子网</span></div></div>
-    <div class="links"><a class="back" href="../">回到游戏</a><a class="back" href="https://github.com/YihuiZhou-zyh/prove-or-break">GitHub</a></div>
+    <a class="brand" href="#overview"><svg viewBox="0 0 120 116" aria-hidden="true"><use href="#pet"/></svg><div><span class="nm">智宠擂台 Pet Arena</span><span class="tl">看图看懂这个 Bittensor 子网</span></div></a>
+    <div class="links"><a class="pillink" href="../">去玩游戏</a><a class="pillink" href="../deck/">路演稿</a><a class="pillink" href="https://github.com/YihuiZhou-zyh/prove-or-break">GitHub</a></div>
   </div>
   <nav id="nav" aria-label="章节">
-    <a href="#overview">一图看懂</a><a href="#subnet">子网怎么运转</a><a href="#agents">钱怎么流动</a><a href="#swap">跨链兑换</a><a href="#design">防作弊</a>
+    <a href="#overview">一图看懂</a><a href="#learn">它怎么变聪明</a><a href="#verify">为什么没人能作弊</a><a href="#subnet">子网怎么分奖励</a><a href="#money">钱怎么进出</a><a href="#design">设计与边界</a>
   </nav>
 </header>
 <main id="app"></main>
-<script src="engine.js"></script>
+<script src="sim.js"></script>
 <script>
 (function () {
 'use strict';
-const P = window.PoB, $ = (s) => document.querySelector(s);
+const P = window.PetSim, $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const f0 = (x) => Math.round(x).toLocaleString('en-US'), f2 = (x) => x.toFixed(2);
+const f0 = (x) => Math.round(x).toLocaleString('en-US'), f1 = (x) => x.toFixed(1), f2 = (x) => x.toFixed(2);
 const RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const GH = 'https://github.com/YihuiZhou-zyh/prove-or-break';
-const CN = { bsc: 'BNB Chain', base: 'Base', hood: 'Robinhood Chain', subnet: '子网', bridge: '跨链桥', fiat: '法币合作方' };
-const SC = ['bsc', 'base', 'hood'];
-const CHC = { bsc: '#f0b90b', base: '#4c8dff', hood: '#b9e34a' };
-const TONE = { money: '#e9f4a4', proof: '#5ba87e', task: '#7f8df8', atk: '#d15168', mute: '#5a5a5a', white: '#ffffff' };
+const COL = { lime: '#e9f4a4', blue: '#4257f5', grey: '#9a9a9a', green: '#5ba87e', red: '#d15168', sky: '#7f8df8' };
+const TONE = { money: '#e9f4a4', proof: '#5ba87e', task: '#7f8df8', mute: '#5a5a5a', white: '#ffffff' };
+const CHC = { bsc: '#f0b90b', base: '#4c8dff', hood: '#b9e34a', fiat: '#ffffff' };
+const CN = { bsc: 'BNB Chain', base: 'Base', hood: 'Robinhood Chain', fiat: '法币（合作方）' };
+const HAS_PROMPT = typeof P.parsePrompt === 'function';
+const NET = P.NET || { inputs: 14, hidden: 10, outputs: 5 };
 
-/* ---------- icons: 24x24 stroke paths ---------- */
+/* ---------- small scheduler: setTimeout in browsers, pumped by hand in the smoke test ---------- */
+const Q = []; let qBusy = false;
+function enqueue(fn, delay) { Q.push({ fn, delay: delay || 0 }); kick(); }
+function kick() {
+  if (qBusy || !Q.length || typeof setTimeout !== 'function') return;
+  qBusy = true; const j = Q[0];
+  setTimeout(() => { Q.shift(); qBusy = false; try { j.fn(); } catch (e) { if (typeof console !== 'undefined') console.error(e); } kick(); }, RM ? 0 : j.delay);
+}
+function pump(n) { let k = 0; while (k < (n || 1e9) && Q.length) { const j = Q.shift(); j.fn(); k++; } return k; }
+
+/* ---------- icons (24x24 stroke) ---------- */
 const IC = {
   chain: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-  card: 'M3 6h18v12H3zM3 10h18M7 15h4',
-  bank: 'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18',
+  card: 'M3 6h18v12H3zM3 10h18M7 15h4', bank: 'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18',
   pool: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
-  robot: 'M5 9h14v10H5zM12 4v5M9 13h.01M15 13h.01M9 16h6M3 13v3M21 13v3',
   game: 'M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6L14 15h-4l-1 .6A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4zM7 10.5v3M5.5 12h3M16 11h.01M18 13h.01',
-  vault: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
-  search: 'M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM15 15l6 6',
-  seal: 'M3 6h18v12H3zM3 6l9 7 9-7',
-  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
-  replay: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M10 9l5 3-5 3z',
-  scale: 'M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6zM8 21h8',
-  star: 'M12 2l2.5 5 5.5.8-4 3.9.9 5.5L12 14.6 7.1 17.2l.9-5.5-4-3.9 5.5-.8z',
-  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5',
-  wall: 'M3 4h18v16H3zM3 9h7M15 9h6M3 14h5M16 14h5M8 14v6M13 4l-2 5 3 3-2 8',
-  doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
-  copy: 'M8 8h12v12H8zM4 16V4h12',
-  book: 'M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h8M8 11h6',
-  clones: 'M2 10h8v8H2zM14 10h8v8h-8zM6 6v4M18 6v4M5 14h.01M7 14h.01M17 14h.01M19 14h.01',
-  sleep: 'M4 5h6l-6 7h6M14 12h5l-5 6h5',
-  gas: 'M4 21V4h9v17M3 21h11M13 9h3l2 2v7a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h3',
-  dice: 'M4 4h16v16H4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01',
-  split: 'M12 3v6M12 9l-6 6M12 9l6 6M6 15v5M18 15v5',
-  mix: 'M3 7h4l9 10h5M3 17h4l9-10h5M18 4l3 3-3 3M18 14l3 3-3 3',
-  target: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
-  warn: 'M12 3l10 18H2zM12 10v5M12 18h.01',
-  chip: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
-  out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
-  user: 'M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4 21c0-4 3.6-7 8-7s8 3 8 7',
+  ring: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9 12a1.5 1.5 0 1 0 .01 0M15 12a1.5 1.5 0 1 0 .01 0',
+  replay: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M10 9l5 3-5 3z', star: 'M12 2l2.5 5 5.5.8-4 3.9.9 5.5L12 14.6 7.1 17.2l.9-5.5-4-3.9 5.5-.8z',
+  out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', gas: 'M4 21V4h9v17M3 21h11M13 9h3l2 2v7a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h3',
   coin: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM15 9.3c-.5-.9-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2.2 3 1 3 2.2-1.3 2-3 2c-1.4 0-2.5-.6-3-1.5M12 6v12',
-  check: 'M5 12l5 5 9-10', cross: 'M6 6l12 12M18 6L6 18', play: 'M7 4l13 8-13 8z', pause: 'M7 4h4v16H7zM14 4h4v16h-4z', prev: 'M18 5L8 12l10 7zM6 5v14', next: 'M6 5l10 7-10 7zM18 5v14', reset: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4', flip: 'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7'
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z', gift: 'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C9 9 7 4 10 4s2 5 2 5M12 9c3 0 5-5 2-5s-2 5-2 5',
+  brain: 'M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1',
+  seal: 'M3 6h18v12H3zM3 6l9 7 9-7', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
+  scale: 'M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6zM8 21h8', dice: 'M4 4h16v16H4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01',
+  doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', copy: 'M8 8h12v12H8zM4 16V4h12', book: 'M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h8M8 11h6',
+  sleep: 'M4 5h6l-6 7h6M14 12h5l-5 6h5', clones: 'M2 10h8v8H2zM14 10h8v8h-8zM6 6v4M18 6v4', split: 'M12 3v6M12 9l-6 6M12 9l6 6M6 15v5M18 15v5',
+  hand: 'M2 12l4-4 4 3 4-3 4 4 4-4M6 16l3 3M10 15l3 3M14 14l2 2', warn: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+  play: 'M7 4l13 8-13 8z', pause: 'M7 4h4v16H7zM14 4h4v16h-4z', reset: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4', flip: 'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
+  next: 'M6 5l10 7-10 7zM18 5v14', check: 'M5 12l5 5 9-10', cross: 'M6 6l12 12M18 6L6 18', pen: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3', hat: 'M3 18h18M6 18c0-6 2-11 6-11s6 5 6 11M9 11h6',
+  chase: 'M4 12h14M13 6l6 6-6 6', push: 'M5 6l6 6-6 6M12 6l6 6-6 6', dodge: 'M3 16l5-8 5 8 5-8', recover: 'M19 12a7 7 0 1 1-2-5M19 4v4h-4', center: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4z'
 };
 const icon = (n, cls) => '<svg class="' + (cls || 'ico') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[n] + '"/></svg>';
-const gicon = (n, x, y, s, col) => '<g transform="translate(' + x + ',' + y + ') scale(' + s + ')" fill="none" stroke="' + col + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + IC[n] + '"/></g>';
+const gicon = (n, x, y, s, col, sw) => '<g transform="translate(' + x + ',' + y + ') scale(' + s + ')" fill="none" stroke="' + col + '" stroke-width="' + (sw || 1.8) + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + IC[n] + '"/></g>';
+const avatar = (color, cls) => '<svg class="' + (cls || 'av') + '" viewBox="0 0 120 116" style="color:' + color + '" aria-hidden="true"><use href="#pet"/></svg>';
+const refAv = (lazy) => '<svg class="av" viewBox="0 0 120 116" aria-hidden="true"><use href="#' + (lazy ? 'refz' : 'ref') + '"/></svg>';
+const MOOD = { chase: ['chase', '追'], push: ['push', '推'], dodge: ['dodge', '躲'], recover: ['recover', '回中间'], center: ['center', '守中间'] };
 
-/* ---------- generic flow diagram: nodes + edges + travelling tokens ---------- */
+/* ---------- the ring: top-down, pets look where they want to go ---------- */
+function ringSvg(st, cols, opts) {
+  opts = opts || {};
+  const R = P.RING_R, pr = P.PET_R, m = 3.2, vb = (-R - m) + ' ' + (-R - m) + ' ' + (2 * R + 2 * m) + ' ' + (2 * R + 2 * m);
+  let g = '<circle r="' + (R + .6) + '" fill="#0c0c0c"/><circle r="' + R + '" fill="#171717" stroke="#3a3a3a" stroke-width=".18"/>' +
+    '<circle r="' + (R - .12) + '" fill="none" stroke="#d15168" stroke-opacity=".45" stroke-width=".22" stroke-dasharray=".6 .5"/>' +
+    '<path d="M-1.2 0H1.2M0 -1.2V1.2" stroke="#2c2c2c" stroke-width=".12"/>';
+  if (!st) return '<svg class="ring" viewBox="' + vb + '">' + g + '</svg>';
+  st.pets.forEach((p, i) => {
+    const th = st.think && st.think[i], ms = st._ms ? st._ms[i] : 1, r = pr * (1 + (ms - 1) * .3), col = cols[i];
+    let lx = p.facing.x, ly = p.facing.y;
+    if (th && th.want) { const L = Math.sqrt(th.want.x * th.want.x + th.want.y * th.want.y); if (L > 1e-6) { lx = th.want.x / L; ly = th.want.y / L; } }
+    const fx = p.facing.x, fy = p.facing.y, px = -fy, py = fx;
+    let s = '<g opacity="' + (p.out ? .35 : 1) + '">';
+    if (p.act === 'dash') for (let k = 1; k <= 3; k++) s += '<path d="M' + (p.x - p.dirX * (r + .3 * k) + px * (k - 2) * .45) + ' ' + (p.y - p.dirY * (r + .3 * k) + py * (k - 2) * .45) + 'l' + (-p.dirX * .8) + ' ' + (-p.dirY * .8) + '" stroke="' + col + '" stroke-width=".18" stroke-linecap="round" opacity=".7"/>';
+    if (p.act === 'feint') s += '<circle cx="' + (p.x - lx * .9) + '" cy="' + (p.y - ly * .9) + '" r="' + r + '" fill="none" stroke="' + col + '" stroke-width=".12" stroke-dasharray=".3 .25" opacity=".7"/>';
+    s += '<ellipse cx="' + p.x + '" cy="' + (p.y + r * .25) + '" rx="' + r + '" ry="' + (r * .9) + '" fill="#000" opacity=".5"/>';
+    s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + r + '" fill="' + col + '"' + (p.act === 'brace' ? ' stroke="#fff" stroke-width=".22"' : '') + '/>';
+    s += '<circle cx="' + (p.x - r * .35) + '" cy="' + (p.y - r * .4) + '" r="' + (r * .22) + '" fill="#fff" opacity=".35"/>';
+    for (const sg of [-1, 1]) {
+      const ex = p.x + fx * r * .42 + px * sg * r * .42, ey = p.y + fy * r * .42 + py * sg * r * .42;
+      s += '<circle cx="' + ex + '" cy="' + ey + '" r="' + (r * .3) + '" fill="#fff" stroke="#000" stroke-width=".06"/>';
+      if (p.act === 'stun') s += '<path d="M' + (ex - .15) + ' ' + (ey - .15) + 'l.3 .3M' + (ex + .15) + ' ' + (ey - .15) + 'l-.3 .3" stroke="#000" stroke-width=".08"/>';
+      else s += '<circle cx="' + (ex + lx * r * .13) + '" cy="' + (ey + ly * r * .13) + '" r="' + (r * .15) + '" fill="#000"/>';
+    }
+    if (p.act === 'stun') for (let k = 0; k < 3; k++) s += '<circle cx="' + (p.x + (k - 1) * .6) + '" cy="' + (p.y - r - .35 - (k % 2) * .2) + '" r=".14" fill="#e9f4a4"/>';
+    if (opts.bubble !== false && th && th.mood && MOOD[th.mood] && !st.done) {
+      const bx = p.x + r * .8, by = p.y - r - 1.25;
+      s += '<g><path d="M' + (p.x + r * .3) + ' ' + (p.y - r * .9) + 'L' + (bx - .2) + ' ' + (by + .6) + '" stroke="#fff" stroke-width=".12"/><circle cx="' + bx + '" cy="' + by + '" r=".95" fill="#fff"/>' + gicon(MOOD[th.mood][0], bx - .6, by - .6, .05, '#000', 2.6) + '</g>';
+    }
+    g += s + '</g>';
+  });
+  if (st.done && opts.banner !== false) {
+    const w = st.winner;
+    g += '<g><rect x="-6" y="-1.6" width="12" height="3.2" rx="1.6" fill="#000" stroke="' + cols[w] + '" stroke-width=".15"/><text y=".55" text-anchor="middle" font-size="1.5" font-weight="800" fill="' + cols[w] + '">' + esc((opts.names ? opts.names[w] : '') + ' 赢了') + '</text></g>';
+  }
+  return '<svg class="ring" viewBox="' + vb + '" role="img" aria-label="擂台：两只宠物在对推">' + g + '</svg>';
+}
+
+/* ---------- live matches, driven by requestAnimationFrame (absent in the smoke test) ---------- */
+const LIVE = {};
+function live(id, o) { o.st = P.newMatch(o.fa, o.fb, o.seed, o.opts); o.acc = 0; o.hold = 0; if (RM) { while (!o.st.done) P.step(o.st); } LIVE[id] = o; return o; }
+function liveDraw(id) {
+  const o = LIVE[id]; if (!o) return;
+  const el = $('#' + id); if (!el) return;
+  el.innerHTML = ringSvg(o.st, o.cols, { names: o.names });
+  if (o.onDraw) o.onDraw(o);
+}
+let lastTs = 0;
+function frame(ts) {
+  const dt = Math.min(.1, lastTs ? (ts - lastTs) / 1000 : 0); lastTs = ts;
+  for (const id in LIVE) {
+    const o = LIVE[id]; if (!o || o.paused) continue;
+    if (!o.st.done) { o.acc += dt * P.TICK_HZ * (o.speed || 1); let n = 0; while (o.acc >= 1 && !o.st.done && n < 8) { P.step(o.st); o.acc -= 1; n++; } }
+    else { o.hold += dt; if (o.hold > (RM ? 3 : 1.6) && o.onEnd) { o.onEnd(o); continue; } }
+    liveDraw(id);
+  }
+  window.requestAnimationFrame(frame);
+}
+if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(frame);
+
+/* ---------- flow diagram helper (boxes, arrows, travelling tokens) ---------- */
 function flowSvg(id, W, H, nodes, edges, cls) {
   const N = {}; nodes.forEach(n => { n.w = n.w || 180; n.h = n.h || (n.val != null ? 72 : 58); N[n.id] = n; });
-  let defs = '<defs>' + Object.keys(TONE).map(t => '<marker id="' + id + '-ah-' + t + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="' + TONE[t] + '"/></marker>').join('');
+  let defs = '<defs>' + Object.keys(TONE).map(t => '<marker id="' + id + '-ah-' + t + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="' + TONE[t] + '"/></marker>').join('') + '</defs>';
   let paths = '', labels = '', movers = '';
   edges.forEach((e, i) => {
     const a = N[e.a], b = N[e.b]; let d, mx, my;
     if (e.d) { d = e.d; mx = e.lx; my = e.ly; }
     else {
       const dx = b.x - a.x, dy = b.y - a.y;
-      const horiz = e.shape === 'h' || (e.shape !== 'v' && e.shape !== 'hv' && e.shape !== 'vh' && Math.abs(dx) - (a.w + b.w) / 2 > Math.abs(dy) - (a.h + b.h) / 2);
       if (e.shape === 'hv' || e.shape === 'vh') {
         const s = e.shape === 'hv' ? [a.x + Math.sign(dx) * a.w / 2, a.y] : [a.x, a.y + Math.sign(dy) * a.h / 2];
         const t = e.shape === 'hv' ? [b.x, b.y - Math.sign(dy) * b.h / 2] : [b.x - Math.sign(dx) * b.w / 2, b.y];
         const c = e.shape === 'hv' ? [t[0], s[1]] : [s[0], t[1]];
         d = 'M' + s + 'Q' + c + ' ' + t; mx = .25 * s[0] + .5 * c[0] + .25 * t[0]; my = .25 * s[1] + .5 * c[1] + .25 * t[1];
       } else {
+        const horiz = e.shape === 'h' || (e.shape !== 'v' && Math.abs(dx) - (a.w + b.w) / 2 > Math.abs(dy) - (a.h + b.h) / 2);
         let s, t, c1, c2;
         if (horiz) { s = [a.x + Math.sign(dx) * a.w / 2, a.y]; t = [b.x - Math.sign(dx) * b.w / 2, b.y]; const m = (s[0] + t[0]) / 2; c1 = [m, s[1]]; c2 = [m, t[1]]; }
         else { s = [a.x, a.y + Math.sign(dy) * a.h / 2]; t = [b.x, b.y - Math.sign(dy) * b.h / 2]; const m = (s[1] + t[1]) / 2; c1 = [s[0], m]; c2 = [t[0], m]; }
         d = 'M' + s + 'C' + c1 + ' ' + c2 + ' ' + t; mx = (s[0] + 3 * c1[0] + 3 * c2[0] + t[0]) / 8; my = (s[1] + 3 * c1[1] + 3 * c2[1] + t[1]) / 8;
       }
     }
-    const tone = e.tone || 'money', col = e.off ? TONE.mute : TONE[tone], pid = id + '-p' + i;
-    paths += '<path id="' + pid + '" d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + (e.lit ? 3 : 2) + '" stroke-opacity="' + (e.off ? .5 : e.lit === false ? .35 : .85) + '"' + (e.dash ? ' stroke-dasharray="6 5"' : '') + ' marker-end="url(#' + id + '-ah-' + (e.off ? 'mute' : tone) + ')"/>';
-    if (e.label) { const wl = e.label.length * 12 + 12; labels += '<g transform="translate(' + mx + ',' + my + ')"><rect class="elbg" x="' + (-wl / 2) + '" y="-11" width="' + wl + '" height="22" rx="11" stroke="' + col + '" stroke-opacity=".5"/><text class="el" text-anchor="middle" y="4" fill="' + col + '">' + esc(e.label) + '</text></g>'; }
-    const n = e.off ? 0 : (e.n == null ? 2 : e.n), dur = e.dur || 2.4;
-    if (!RM) for (let k = 0; k < n; k++) movers += '<circle class="mv" r="' + (tone === 'money' ? 5 : 4.5) + '" fill="' + col + '"><animateMotion dur="' + dur + 's" repeatCount="indefinite" begin="' + (-k * dur / n).toFixed(2) + 's"><mpath href="#' + pid + '"/></animateMotion></circle>';
+    const tone = e.tone || 'money', col = TONE[tone], pid = id + '-p' + i;
+    paths += '<path id="' + pid + '" d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + (e.lit ? 3 : 2) + '" stroke-opacity="' + (e.lit === false ? .3 : .85) + '"' + (e.dash ? ' stroke-dasharray="6 5"' : '') + ' marker-end="url(#' + id + '-ah-' + tone + ')"/>';
+    if (e.label) { const wl = e.label.length * 12 + 14; labels += '<g transform="translate(' + mx + ',' + my + ')"><rect x="' + (-wl / 2) + '" y="-11" width="' + wl + '" height="22" rx="11" fill="#000" stroke="' + col + '" stroke-opacity=".5"/><text class="el" text-anchor="middle" y="4" fill="' + col + '">' + esc(e.label) + '</text></g>'; }
+    const n = e.n == null ? 2 : e.n, dur = e.dur || 2.4;
+    if (!RM) for (let k = 0; k < n; k++) movers += '<circle class="mv" r="5" fill="' + col + '"><animateMotion dur="' + dur + 's" repeatCount="indefinite" begin="' + (-k * dur / n).toFixed(2) + 's"><mpath href="#' + pid + '"/></animateMotion></circle>';
   });
-  defs += '</defs>';
   const nodeSvg = nodes.map(n => {
-    const col = TONE[n.tone || 'white'], x = n.x - n.w / 2, y = n.y - n.h / 2;
-    const tx = x + (n.chain ? 40 : 46);
-    return '<g><rect x="' + x + '" y="' + y + '" width="' + n.w + '" height="' + n.h + '" rx="14" fill="#121212" stroke="' + col + '" stroke-opacity="' + (n.hot ? 1 : .55) + '" stroke-width="' + (n.hot ? 2.5 : 1.5) + '"' + (n.dash ? ' stroke-dasharray="5 4"' : '') + '/>' +
-      (n.chain ? '<circle cx="' + (x + 23) + '" cy="' + n.y + '" r="9" fill="' + CHC[n.chain] + '"/>' : gicon(n.icon || 'coin', x + 11, n.y - 12, 1, col)) +
+    const col = TONE[n.tone || 'white'], x = n.x - n.w / 2, y = n.y - n.h / 2, tx = x + (n.chain ? 40 : 46);
+    let ic;
+    if (n.chain) ic = '<circle cx="' + (x + 23) + '" cy="' + n.y + '" r="9" fill="' + CHC[n.chain] + '"/>';
+    else if (n.pet) ic = '<use href="#' + (n.pet === 'ref' ? 'ref' : 'pet') + '" x="' + (x + 8) + '" y="' + (n.y - 15) + '" width="32" height="31" style="color:' + (n.petc || COL.lime) + '"/>';
+    else ic = gicon(n.icon || 'coin', x + 11, n.y - 12, 1, col);
+    return '<g><rect x="' + x + '" y="' + y + '" width="' + n.w + '" height="' + n.h + '" rx="14" fill="#121212" stroke="' + col + '" stroke-opacity="' + (n.hot ? 1 : .55) + '" stroke-width="' + (n.hot ? 2.5 : 1.5) + '"' + (n.dash ? ' stroke-dasharray="5 4"' : '') + '/>' + ic +
       (n.val != null
         ? '<text class="nl" x="' + tx + '" y="' + (y + 22) + '">' + esc(n.label) + '</text><text class="nv" x="' + tx + '" y="' + (y + 46) + '">' + esc(n.val) + '</text>' + (n.sub ? '<text class="ns" x="' + tx + '" y="' + (y + 63) + '">' + esc(n.sub) + '</text>' : '')
         : '<text class="nl" x="' + tx + '" y="' + (n.sub ? n.y - 3 : n.y + 5) + '">' + esc(n.label) + '</text>' + (n.sub ? '<text class="ns" x="' + tx + '" y="' + (n.y + 15) + '">' + esc(n.sub) + '</text>' : '')) + '</g>';
   }).join('');
   return '<svg class="fsvg ' + (cls || '') + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(nodes.map(n => n.label).join('、')) + '">' + defs + paths + movers + labels + nodeSvg + '</svg>';
 }
-// render the same diagram in a wide and a tall layout; CSS shows the one that fits
-const dual = (id, wide, tall, nodesFn, edgesFn) =>
-  flowSvg(id + 'w', wide.W, wide.H, nodesFn('w'), edgesFn('w'), 'wide-only') + flowSvg(id + 't', tall.W, tall.H, nodesFn('t'), edgesFn('t'), 'tall-only');
-const pos = (L, w, t) => (L === 'w' ? w : t);
+const dual = (id, wide, tall, nodesFn, edgesFn) => flowSvg(id + 'w', wide.W, wide.H, nodesFn('w'), edgesFn('w'), 'wide-only') + flowSvg(id + 't', tall.W, tall.H, nodesFn('t'), edgesFn('t'), 'tall-only');
+const at = (L, w, t) => { const q = L === 'w' ? w : t; return { x: q[0], y: q[1], w: q[2] }; };
+const honest = () => '<div class="honest"><b>演示的边界</b>　网页演示里的链上账本、跨链桥、pbUSD、储备池、法币充值和免 gas 代付都是模拟的；比赛模拟、训练和重放验证是真实计算，带自动化测试。尚未部署到 Bittensor 测试网。子网的矿工和验证者代码，以及它在本地链上的运行记录，在仓库的 <a href="' + GH + '/tree/main/subnet">subnet/ 文件夹</a>。</div>';
 
 /* ================= #overview ================= */
-function renderOverview() {
-  const nodes = (L) => {
-    const p = (w, t) => { const q = pos(L, w, t); return { x: q[0], y: q[1], w: q[2] }; };
-    return [
-      Object.assign({ id: 'bsc', label: L === 'w' ? 'BNB Chain' : 'BNB', sub: L === 'w' ? '稳定币' : '', chain: 'bsc', tone: 'money' }, p([110, 70, 180], [75, 50, 128])),
-      Object.assign({ id: 'base', label: 'Base', sub: L === 'w' ? '稳定币' : '', chain: 'base', tone: 'money' }, p([110, 150, 180], [210, 50, 128])),
-      Object.assign({ id: 'hood', label: 'Robinhood', sub: L === 'w' ? 'Chain · 稳定币' : '', chain: 'hood', tone: 'money' }, p([110, 230, 180], [345, 50, 128])),
-      Object.assign({ id: 'fiat', label: L === 'w' ? '银行卡 / 手机付' : '银行卡/手机', sub: '普通用户', icon: 'card', tone: 'money' }, p([110, 350, 180], [345, 280, 140])),
-      Object.assign({ id: 'ramp', label: L === 'w' ? '持牌充值合作方' : '充值合作方', sub: L === 'w' ? '法币换成稳定币' : '持牌，法币换币', icon: 'bank', tone: 'money', dash: true }, p([330, 410, 180], [345, 170, 140])),
-      Object.assign({ id: 'pool', label: '储备池', sub: '1:1 铸出 pbUSD', icon: 'pool', tone: 'money', hot: true }, p([360, 210, 180], [150, 170, 200])),
-      Object.assign({ id: 'game', label: '游戏', sub: '亲手破金库', icon: 'game', tone: 'task' }, p([590, 90, 160], [310, 380, 160])),
-      Object.assign({ id: 'robot', label: 'AI 机器人', sub: '技能卡 + 口令', icon: 'robot', tone: 'task' }, p([590, 300, 160], [110, 380, 160])),
-      Object.assign({ id: 'task', label: '任务', sub: '要攻破的金库', icon: 'vault', tone: 'task' }, p([935, 90, 170], [210, 540, 170])),
-      Object.assign({ id: 'miner', label: '矿工 Agent', sub: '搜索攻击', icon: 'search', tone: 'task' }, p([790, 250, 140], [95, 670, 150])),
-      Object.assign({ id: 'val', label: '验证者', sub: '重放、打分', icon: 'replay', tone: 'proof' }, p([935, 410, 170], [210, 800, 170])),
-      Object.assign({ id: 'reward', label: '奖励', sub: '按共识分', icon: 'star', tone: 'money' }, p([1095, 250, 150], [325, 670, 150])),
-      Object.assign({ id: 'proof', label: '证明回原链', sub: '谁都能复现', icon: 'shield', tone: 'proof' }, p([935, 515, 170], [210, 920, 200])),
-      Object.assign({ id: 'out', label: '兑出到任意链', sub: '或经合作方换回法币', icon: 'out', tone: 'money' }, p([360, 520, 190], [210, 1040, 220])),
-    ];
-  };
-  const edges = (L) => [
-    { a: 'bsc', b: 'pool', shape: L === 'w' ? 'h' : 'v' }, { a: 'base', b: 'pool', n: 1, shape: L === 'w' ? 'h' : 'v', label: L === 'w' ? '桥入' : '' }, { a: 'hood', b: 'pool', n: 1, shape: L === 'w' ? 'h' : 'v' },
-    { a: 'fiat', b: 'ramp', shape: L === 'w' ? 'h' : 'v', dash: true, n: 1 }, { a: 'ramp', b: 'pool', dash: true, n: 1, shape: L === 'w' ? 'v' : 'h' },
-    { a: 'pool', b: 'robot', label: '供能', n: 1 },
-    L === 'w' ? { a: 'pool', b: 'task', label: '赏金托管' } : { a: 'pool', b: 'task', d: 'M210,199L210,511', lx: 210, ly: 470, label: '赏金托管' },
-    { a: 'game', b: 'robot', tone: 'task', label: L === 'w' ? '技能卡' : '', n: 1 },
-    { a: 'robot', b: 'miner', tone: 'task', n: 1 },
-    { a: 'task', b: 'miner', tone: 'task', shape: 'hv', n: 1 }, { a: 'miner', b: 'val', tone: 'task', shape: 'vh', label: '答案', n: 1 },
-    { a: 'val', b: 'reward', tone: 'proof', shape: 'hv', label: '有效', n: 1 }, { a: 'reward', b: 'task', tone: 'money', shape: 'vh', n: 1, label: '下一轮' },
-    { a: 'val', b: 'proof', tone: 'proof', n: 1 },
-    L === 'w' ? { a: 'reward', b: 'out', d: 'M1170,250C1270,690 700,690 455,525', lx: 900, ly: 612, label: '奖金 pbUSD', dur: 3.4 } : { a: 'reward', b: 'out', d: 'M400,670C420,900 420,1040 320,1040', lx: 405, ly: 860, label: '奖金', dur: 3 },
-  ];
-  const cards = [
-    ['wall', 't-red', '漏洞证明', '一串能重放的攻击，谁都能复现', 'Break proof'],
-    ['shield', 't-green', '存活证明', '扛住了多少次攻击，记录在链上', 'Survive proof'],
-    ['gas', 't-lime', '玩和挖都免费', 'gas 由代付方垫付，不用持有任何链的 gas 币', 'paymaster'],
-    ['out', 't-lime', '赢了能换走', '兑到任意一条链，或经合作方换回法币；只收 0.3%', 'redeem fee 0.3%'],
-  ];
-  const tbl = (head, rows) => '<div class="scroll"><table><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';
-  $('#app').innerHTML =
-    '<section class="lead"><div><h1>AI 机器人比赛攻破合约，拿得出能重放的证据才有奖励</h1><p>人从游戏进来，钱从各条链和法币进来，证明回到原链。</p></div><div class="row"><a class="btn go" href="../">' + icon('game') + '去玩游戏</a><a class="btn" href="' + GH + '">GitHub 仓库</a></div></section>' +
-    '<section class="stage" aria-label="整体示意图">' +
-      dual('ov', { W: 1200, H: 640 }, { W: 420, H: 1090 }, nodes, edges) +
-      '<div class="row small mute" style="padding:4px 10px 6px;gap:6px 18px"><span><i class="dot" style="background:var(--brass)"></i>钱</span><span><i class="dot" style="background:var(--sky)"></i>任务和答案</span><span><i class="dot" style="background:var(--jade)"></i>通过验证的证明</span><span>虚线：设计中，演示里模拟</span></div>' +
-    '</section>' +
-    '<section class="grid g4">' + cards.map(c => '<div class="pcard"><div class="bigico ' + c[1] + '">' + icon(c[0]) + '</div><div><b>' + c[2] + '<span class="term">' + c[4] + '</span></b><span>' + c[3] + '</span></div></div>').join('') + '</section>' +
-    '<section class="row"><a class="btn" href="#subnet">' + icon('replay') + '看一轮比赛怎么跑</a><a class="btn" href="#agents">' + icon('coin') + '看钱怎么流动</a><a class="btn" href="#swap">' + icon('flip') + '试试跨链兑换</a><a class="btn" href="#design">' + icon('shield') + '看怎么防作弊</a></section>' +
-    '<details><summary>想看文字版：痛点、谁买单、零资金部署</summary><div>' +
-      '<h3>痛点</h3><p>合约审计贵、慢、排期长，交付物是一份 PDF，结论对不对客户自己验证不了。AI 审计工具便宜，但误报多，同样验证不了。另一边，Bittensor 的新人看不懂挖矿，而链上的钱和人主要在 BNB Chain、Base 这些热门链上。找漏洞难，验证漏洞便宜而且客观，这种不对称正适合开放竞争。</p>' +
-      '<h3>子网只产出两种商品</h3><p>漏洞证明（Break）：一串调用序列，在沙盒 EVM 中重放后打破了客户声明的不变量，任何人重放一遍即可验证。存活证明（Survive）：合约在 N 轮内经受了多少次攻击重放仍未被打破，以及同期全网对同类已知漏洞的检出率。没有报告，没有 LLM 评委，没有主观打分。</p>' +
-      '<h3>谁买单</h3><p>上线前的协议方（赏金）；需要持续监控的已上线协议（订阅）；钱包、聚合器、上币审核方（查询存活证明）。</p>' +
-      '<h3>钱怎么进出</h3><p>BNB Chain、Base、Robinhood Chain 上的稳定币桥入储备池，1:1 铸成子网稳定币 pbUSD；普通用户也可以用银行卡或手机支付，经持牌充值合作方换成稳定币，进入同一个储备池铸出 pbUSD，提现到法币也经同一合作方。赢家可把 pbUSD 兑成任意一条已接入链上的稳定币。全程免 gas，由代付方垫付；玩游戏和挖矿免费，只在兑出时代扣 0.3%。法币通道是设计，演示中是模拟的。</p>' +
-      '<h3>零资金部署</h3>' + tbl(['阶段', '需要的资金', '做法'], [
-        ['演示页', '0', '纯静态单文件，没有后端和数据库，可放在免费静态托管上，或直接离线打开'],
-        ['机制验证', '0', '<span class="mono">node test/engine.test.js</span> 在本机跑完全部模拟，不连任何链'],
-        ['子网联调（已完成）', '0', '已在本地 Subtensor 链（localnet）上建子网，注册 1 个验证者和 3 个矿工，验证者多次在链上提交权重；链上激励 58.6% / 32.9% / 8.6%，按矿工搜索算力排序。<a href="https://github.com/YihuiZhou-zyh/prove-or-break/blob/main/subnet/LOCALNET_RUN.md">运行记录</a>'],
-        ['公开测试', '0', 'Bittensor 测试网 + Base Sepolia / BNB 测试网部署托管合约，测试币向社区或水龙头申请'],
-        ['主网上线', '需要 TAO', '主网注册子网要锁定 TAO，金额随网络浮动；不是 MVP 的前提']]) +
-    '</div></details>' +
-    honest();
+const O = { n: 0 };
+function ovNext() {
+  O.n++;
+  const r = P.rng(O.n * 7919 + 3), i = Math.floor(r() * P.rivals.length), j = (i + 1 + Math.floor(r() * (P.rivals.length - 1))) % P.rivals.length;
+  const A = P.rivals[i], B = P.rivals[j], seed = 100 + O.n;
+  O.names = [A.name, B.name]; O.levels = [A.level, B.level]; O.seed = seed;
+  live('ov-ring', { fa: A.fighter, fb: B.fighter, seed, cols: [COL.lime, COL.blue], names: O.names, onEnd: ovNext, onDraw: ovCap });
+  ovCap(LIVE['ov-ring']);
 }
-const honest = () => '<div class="honest"><b>演示的边界</b>　合约是用 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、pbUSD 稳定币、储备池、免 gas 代付、法币充值和结算都是模拟的；哈希用 FNV 代替 keccak256；Yuma 共识是简化版（质押加权中位数裁剪，没有 bonds）；真实的子网代码（Python，Bittensor SDK，在仓库 subnet/ 目录）已在本地 Subtensor 链上运行并提交权重，但权重的承诺-揭示未在本地链上启用，测试网尚未部署；本页的模拟与那套代码用同一套重放规则（约 3000 条随机序列交叉核对一致）。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。本项目没有真实接入任何链、支付系统、用户或资金。</div>';
+function ovCap(o) {
+  const el = $('#ov-cap'); if (!el || !o) return;
+  const th = o.st.think || [], m = (k) => th[k] && th[k].mood && MOOD[th[k].mood] ? MOOD[th[k].mood][1] : '';
+  el.innerHTML = '<span class="who">' + avatar(COL.lime) + esc(O.names[0]) + ' <span class="mute">' + O.levels[0] + ' 级</span>' + (m(0) ? ' <span class="pill">想' + m(0) + '</span>' : '') + '</span>' +
+    '<span class="mute small">第 ' + O.n + ' 场 · 种子 ' + O.seed + ' · ' + (o.st.done ? (o.st.reason === 'out' ? '推出界' : '时间到，离中心近的赢') : '第 ' + o.st.t + ' 帧') + '</span>' +
+    '<span class="who">' + (m(1) ? '<span class="pill">想' + m(1) + '</span> ' : '') + esc(O.names[1]) + ' <span class="mute">' + O.levels[1] + ' 级</span>' + avatar(COL.blue) + '</span>';
+}
+function renderOverview() {
+  const nodes = (L) => [
+    Object.assign({ id: 'bsc', label: L === 'w' ? 'BNB Chain' : 'BNB', sub: L === 'w' ? '稳定币' : '', chain: 'bsc', tone: 'money' }, at(L, [110, 60, 180], [75, 50, 128])),
+    Object.assign({ id: 'base', label: 'Base', sub: L === 'w' ? '稳定币' : '', chain: 'base', tone: 'money' }, at(L, [110, 140, 180], [210, 50, 128])),
+    Object.assign({ id: 'hood', label: 'Robinhood', sub: L === 'w' ? 'Chain · 稳定币' : '', chain: 'hood', tone: 'money' }, at(L, [110, 220, 180], [345, 50, 128])),
+    Object.assign({ id: 'fiat', label: L === 'w' ? '银行卡 / 手机付' : '银行卡/手机', sub: '普通用户', icon: 'card', tone: 'money' }, at(L, [110, 330, 180], [345, 280, 140])),
+    Object.assign({ id: 'ramp', label: L === 'w' ? '持牌充值合作方' : '充值合作方', sub: '法币换成稳定币', icon: 'bank', tone: 'money', dash: true }, at(L, [330, 400, 175], [345, 170, 140])),
+    Object.assign({ id: 'pool', label: '储备池', sub: '1:1 铸出 pbUSD', icon: 'pool', tone: 'money', hot: true }, at(L, [360, 200, 180], [150, 170, 200])),
+    Object.assign({ id: 'game', label: '游戏', sub: '养宠物 · 训练', icon: 'game', tone: 'task', pet: 'pet' }, at(L, [610, 200, 170], [130, 300, 200])),
+    Object.assign({ id: 'arena', label: '上擂台', sub: '两个大脑对推', icon: 'ring', tone: 'task' }, at(L, [850, 90, 170], [210, 430, 200])),
+    Object.assign({ id: 'ref', label: '裁判重放', sub: '验证者', tone: 'proof', pet: 'ref' }, at(L, [1080, 200, 170], [210, 560, 200])),
+    Object.assign({ id: 'reward', label: '奖励', sub: '排放 + 赞助奖池', icon: 'star', tone: 'money' }, at(L, [850, 320, 180], [210, 690, 200])),
+    Object.assign({ id: 'out', label: '提现', sub: '任意链或法币 · 0.3%', icon: 'out', tone: 'money' }, at(L, [600, 420, 200], [210, 820, 220])),
+  ].concat(L === 'w' ? [{ id: 'pm', label: '代付方', sub: 'gas 全免', icon: 'gas', tone: 'white', x: 360, y: 75, w: 150, h: 50, dash: true }] : []);
+  const edges = (L) => [
+    { a: 'bsc', b: 'pool', shape: L === 'w' ? 'h' : 'v', n: 1 }, { a: 'base', b: 'pool', shape: L === 'w' ? 'h' : 'v', n: 1, label: L === 'w' ? '桥入' : '' }, { a: 'hood', b: 'pool', shape: L === 'w' ? 'h' : 'v', n: 1 },
+    { a: 'fiat', b: 'ramp', shape: L === 'w' ? 'h' : 'v', dash: true, n: 1 }, { a: 'ramp', b: 'pool', dash: true, n: 1, shape: L === 'w' ? 'v' : 'h' },
+    { a: 'pool', b: 'game', label: 'pbUSD', n: 2, shape: L === 'w' ? 'h' : 'v' },
+    { a: 'game', b: 'arena', tone: 'task', n: 1, shape: L === 'w' ? 'h' : 'v' },
+    L === 'w' ? { a: 'arena', b: 'ref', tone: 'task', shape: 'hv', label: '战绩', n: 1 } : { a: 'arena', b: 'ref', tone: 'task', label: '战绩', n: 1 },
+    L === 'w' ? { a: 'ref', b: 'reward', tone: 'proof', shape: 'vh', label: '核对无误', n: 1 } : { a: 'ref', b: 'reward', tone: 'proof', label: '核对无误', n: 1 },
+    L === 'w' ? { a: 'reward', b: 'game', tone: 'money', shape: 'v', dash: true, n: 1, label: '继续练' } : { a: 'reward', b: 'game', d: 'M110,690C0,690 0,300 30,300', lx: 22, ly: 520, tone: 'money', dash: true, n: 1 },
+    { a: 'reward', b: 'out', n: 1, shape: L === 'w' ? 'h' : 'v' },
+  ].concat(L === 'w' ? [{ a: 'pm', b: 'pool', tone: 'white', dash: true, n: 0 }] : []);
+  const cards = [
+    [avatar(COL.lime, 'av'), '宠物的大脑', '一个小小的神经网络，越练越聪明', '= 矿工的模型'],
+    [refAv(false), '裁判', '把比赛重放一遍，核对战绩', '= 验证者'],
+    ['<svg class="av" viewBox="0 0 24 24" fill="none" stroke="#e9f4a4" stroke-width="1.6"><path d="' + IC.coin + '"/></svg>', 'pbUSD', '子网里用的稳定币，1:1 有储备', '玩免费，只在提现时收 0.3%'],
+  ];
+  $('#app').innerHTML =
+    '<section class="lead"><div><h1>养一只 AI 宠物，练聪明了上擂台把对手推出圈</h1><p>每场比赛谁都能重放核对，赢得多的大脑分得多。</p></div><div class="row"><a class="btnlink go" href="../">' + icon('game') + '去玩游戏</a><a class="btnlink" href="../deck/">看路演稿</a></div></section>' +
+    '<section class="stage" aria-label="整体示意图">' + dual('ov', { W: 1200, H: 470 }, { W: 420, H: 870 }, nodes, edges) +
+      '<div class="row small mute" style="padding:4px 10px 4px;gap:6px 18px"><span><i class="dot" style="background:var(--lime)"></i>钱</span><span><i class="dot" style="background:var(--sky)"></i>比赛和战绩</span><span><i class="dot" style="background:var(--green)"></i>核对通过</span><span>虚线：设计中，演示里模拟</span></div></section>' +
+    '<section class="grid g12" style="align-items:center"><div class="col"><h3>这是一场真的比赛<span class="term">PetSim 实时计算，每场换一个种子</span></h3><p class="mute">两只预训练的宠物在推。头上的气泡是它这一帧想做什么，眼睛看向它想去的方向。</p>' +
+      '<div class="col" style="gap:10px">' + cards.map(c => '<div class="pcard">' + c[0] + '<div><b>' + c[1] + '<span class="term">' + c[3] + '</span></b><span>' + c[2] + '</span></div></div>').join('') + '</div></div>' +
+      '<div class="stage"><div class="ringbox" id="ov-ring">' + ringSvg(null) + '</div><div class="cap" id="ov-cap"></div></div></section>' +
+    '<section class="row"><a class="btnlink" href="#learn">' + icon('brain') + '看它怎么变聪明</a><a class="btnlink" href="#verify">' + icon('replay') + '看裁判怎么核对</a><a class="btnlink" href="#subnet">' + icon('star') + '看奖励怎么分</a><a class="btnlink" href="#money">' + icon('coin') + '看钱怎么进出</a></section>' +
+    honest();
+  ovNext(); liveDraw('ov-ring');
+}
+
+/* ================= #learn ================= */
+const L = { tr: null, hist: [], running: false, queued: false, prompt: '', understood: [], styleId: 'brave', g0: null, label: '', before: null, after: null, cur: null, prev: null, maxGen: 400, styleRef: null };
+const BOT_COL = '#9a9a9a';
+function learnOpts() {
+  if (HAS_PROMPT && L.prompt.trim()) { const pp = P.parsePrompt(L.prompt); L.understood = pp.understood || []; return { goals: pp.goals, seed: 7 }; }
+  L.understood = []; return { style: L.styleId, seed: 7 };
+}
+function hatch(keepPrev) {
+  if (keepPrev && L.cur && L.tr && L.tr.gen > 0) L.prev = L.cur;
+  L.g0 = P.newGenome(4);
+  const opts = learnOpts();
+  L.label = HAS_PROMPT && L.prompt.trim() ? '“' + L.prompt.trim() + '”' : (P.STYLES.find(s => s.id === L.styleId) || P.STYLES[0]).name;
+  L.tr = P.newTrainer(L.g0, opts);
+  L.hist = [{ gen: 0, fitness: L.tr.fitness || 0, level: L.tr.level }];
+  L.before = winsVsBot(L.g0); L.after = L.before; L.cur = null;
+  spar();
+}
+const fighterOf = (g) => ({ kind: 'net', genome: g, skills: ['dash', 'brace', 'feint'] });
+function winsVsBot(g) { // 10 games against the level-1 sparring partner, both sides
+  let w = 0; const f = fighterOf(g), bot = { kind: 'bot', id: P.BOTS[0].id };
+  for (let s = 0; s < 10; s++) { const r = s % 2 === 0 ? P.runMatch(f, bot, 500 + s) : P.runMatch(bot, f, 500 + s); if ((s % 2 === 0) === (r.winner === 0)) w++; }
+  return w;
+}
+function behaviour(g) { // how it fights: averaged over 6 games against the same partner
+  const f = fighterOf(g), bot = { kind: 'bot', id: P.BOTS[2].id }; const acc = { dash: 0, brace: 0, feint: 0, r: 0 };
+  for (let s = 0; s < 6; s++) { const st = P.newMatch(f, bot, 900 + s); st._headless = true; while (!st.done) P.step(st); const x = st.stats[0]; acc.dash += x.dash; acc.brace += x.brace; acc.feint += x.feint; acc.r += x.n ? x.sumR / x.n / P.RING_R : 0; }
+  return { dash: acc.dash / 6, brace: acc.brace / 6, feint: acc.feint / 6, r: acc.r / 6 };
+}
+function spar() { // the current best brain spars the next bot on the ladder
+  const lv = L.tr.level, k = Math.min(lv, P.BOTS.length - 1);
+  L.sparBot = P.BOTS[k];
+  live('ln-ring', { fa: fighterOf(L.tr.genome.slice()), fb: { kind: 'bot', id: L.sparBot.id }, seed: 40 + L.tr.gen, cols: [COL.lime, BOT_COL], names: ['你的宠物', L.sparBot.name], onEnd: spar, onDraw: drawBrain });
+  // before / after: generation 0 and now, same seed, same partner
+  live('ln-b0', { fa: fighterOf(L.g0), fb: { kind: 'bot', id: P.BOTS[0].id }, seed: 77, cols: [COL.lime, BOT_COL], names: ['第 0 代', P.BOTS[0].name], onEnd: (o) => { live('ln-b0', Object.assign({}, o, { seed: 77 })); } });
+  live('ln-b1', { fa: fighterOf(L.tr.genome.slice()), fb: { kind: 'bot', id: P.BOTS[0].id }, seed: 77, cols: [COL.lime, BOT_COL], names: ['第 ' + L.tr.gen + ' 代', P.BOTS[0].name], onEnd: (o) => { live('ln-b1', Object.assign({}, o, { fa: fighterOf(L.tr.genome.slice()), names: ['第 ' + L.tr.gen + ' 代', P.BOTS[0].name], seed: 77 })); } });
+}
+function trainGen() {
+  const before = L.tr.level;
+  const r = P.trainStep(L.tr);
+  L.hist.push({ gen: r.gen, fitness: r.fitness, level: r.level });
+  if (r.level !== before || r.gen % 15 === 0) { L.after = winsVsBot(L.tr.genome); spar(); }
+  if (r.gen >= L.maxGen) L.running = false;
+  return r;
+}
+function trainJob() {
+  L.queued = false; if (!L.running) return;
+  trainGen(); updLearn();
+  if (L.running) { L.queued = true; enqueue(trainJob, 0); }
+}
+function startTrain() { if (L.running) return; L.running = true; if (!L.queued) { L.queued = true; enqueue(trainJob, 0); } }
+function stopTrain() { L.running = false; if (L.tr && L.tr.gen > 0) { L.cur = { label: L.label, gen: L.tr.gen, level: L.tr.level, b: behaviour(L.tr.genome) }; L.after = winsVsBot(L.tr.genome); } }
+const INP = ['常数', '距离', '我·前后', '我·左右', '我速·前', '我速·侧', '它速·前', '它速·侧', '我离边', '它离边', '我体力', '它体力', '它冲/晕', '它稳/闪'];
+const OUTP = ['往前', '往侧', '冲撞', '稳住', '闪身'];
+function drawBrain(o) {
+  const el = $('#ln-brain'); if (!el) return;
+  const th = o && o.st && o.st.think ? o.st.think[0] : null, g = o ? o.fa.genome : L.tr.genome;
+  const NI = NET.inputs, NH = NET.hidden, NO = NET.outputs;
+  const inp = th ? th.inputs : new Array(NI).fill(0), out = th ? th.outputs : new Array(NO).fill(0), hid = [];
+  for (let h = 0; h < NH; h++) { let s = 0; for (let i = 0; i < NI; i++) s += g[h * NI + i] * inp[i]; hid.push(s / (1 + Math.abs(s))); }
+  const W = 460, H = 300, X = [92, 250, 370], y = (k, n) => 14 + (H - 28) * (n === 1 ? .5 : k / (n - 1));
+  let s = '';
+  for (let h = 0; h < NH; h++) for (let i = 0; i < NI; i++) { const w = g[h * NI + i], a = Math.min(.55, Math.abs(w * inp[i]) * .5); if (a > .03) s += '<line x1="' + X[0] + '" y1="' + y(i, NI) + '" x2="' + X[1] + '" y2="' + y(h, NH) + '" stroke="' + (w * inp[i] > 0 ? COL.lime : COL.sky) + '" stroke-opacity="' + a.toFixed(2) + '"/>'; }
+  for (let oo = 0; oo < NO; oo++) for (let h = 0; h < NH; h++) { const w = g[NI * NH + oo * (NH + 1) + 1 + h], a = Math.min(.6, Math.abs(w * hid[h]) * .5); if (a > .03) s += '<line x1="' + X[1] + '" y1="' + y(h, NH) + '" x2="' + X[2] + '" y2="' + y(oo, NO) + '" stroke="' + (w * hid[h] > 0 ? COL.lime : COL.sky) + '" stroke-opacity="' + a.toFixed(2) + '"/>'; }
+  const node = (cx, cy, v, r) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + (v >= 0 ? COL.lime : COL.sky) + '" fill-opacity="' + (0.12 + Math.min(1, Math.abs(v)) * .88).toFixed(2) + '" stroke="#3a3a3a"/>';
+  inp.forEach((v, i) => { s += node(X[0], y(i, NI), Math.max(-1, Math.min(1, v)), 7) + '<text x="' + (X[0] - 12) + '" y="' + (y(i, NI) + 4) + '" text-anchor="end" font-size="11" fill="#bababa">' + INP[i] + '</text>'; });
+  hid.forEach((v, h) => { s += node(X[1], y(h, NH), v, 8); });
+  out.forEach((v, k) => { s += node(X[2], y(k, NO), v, 11) + '<text x="' + (X[2] + 18) + '" y="' + (y(k, NO) + 4) + '" font-size="13" font-weight="700" fill="' + (Math.abs(v) > .5 ? '#fff' : '#7d7d7d') + '">' + OUTP[k] + '</text>'; });
+  s += '<text x="' + X[0] + '" y="' + (H + 14) + '" text-anchor="middle" font-size="11" fill="#7d7d7d">它看到的 14 个数</text><text x="' + X[1] + '" y="' + (H + 14) + '" text-anchor="middle" font-size="11" fill="#7d7d7d">10 个隐藏节点</text><text x="' + X[2] + '" y="' + (H + 14) + '" text-anchor="middle" font-size="11" fill="#7d7d7d">5 个动作</text>';
+  el.innerHTML = '<svg class="brain" viewBox="0 0 ' + W + ' ' + (H + 22) + '" role="img" aria-label="宠物大脑的实时活动">' + s + '</svg>';
+}
+function fitChart() {
+  const h = L.hist; if (h.length < 2) return '<svg class="chart" viewBox="0 0 460 150"><text x="230" y="80" text-anchor="middle">按“开始训练”，这里会画出它每一代的成绩</text></svg>';
+  const W = 460, H = 150, l = 30, r = 10, t = 10, b = 22, n = h.length, maxF = Math.max(1, ...h.map(p => p.fitness)), maxL = P.BOTS.length;
+  const x = (i) => l + (W - l - r) * i / (n - 1), yf = (v) => t + (H - t - b) * (1 - Math.max(0, v) / maxF), yl = (v) => t + (H - t - b) * (1 - v / maxL);
+  let s = '';
+  for (let k = 0; k <= maxL; k += 2) s += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + yl(k) + '" y2="' + yl(k) + '" stroke="#222"/><text x="' + (l - 6) + '" y="' + (yl(k) + 4) + '" text-anchor="end">' + k + '</text>';
+  s += '<polyline points="' + h.map((p, i) => x(i).toFixed(1) + ',' + yf(p.fitness).toFixed(1)).join(' ') + '" fill="none" stroke="#7f8df8" stroke-width="1.2" stroke-opacity=".7"/>';
+  s += '<polyline points="' + h.map((p, i) => x(i).toFixed(1) + ',' + yl(p.level).toFixed(1)).join(' ') + '" fill="none" stroke="#e9f4a4" stroke-width="3" stroke-linejoin="round"/>';
+  s += '<text x="' + l + '" y="' + (H - 6) + '">第 0 代</text><text x="' + (W - r) + '" y="' + (H - 6) + '" text-anchor="end">第 ' + h[n - 1].gen + ' 代</text>';
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="等级和训练成绩随代数上升">' + s + '</svg>';
+}
+function updLearn() {
+  const tr = L.tr, lv = tr.level, N = P.BOTS.length;
+  const st = $('#ln-stats');
+  if (st) st.innerHTML =
+    '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="bigstat">' + lv + ' 级</div><div class="small mute">能打赢梯子上的前 ' + lv + ' 个陪练</div></div><div style="text-align:right"><div class="bigstat" style="color:#fff">' + tr.gen + '</div><div class="small mute">已训练代数</div></div></div>' +
+    fitChart() + '<div class="small mute"><i class="dot" style="background:var(--lime)"></i>等级　<i class="dot" style="background:var(--sky)"></i>每一代的训练成绩<span class="term">fitness</span></div>';
+  const ld = $('#ln-ladder');
+  if (ld) ld.innerHTML = P.BOTS.map((b, k) => '<div class="rung' + (k < lv ? ' got' : k === lv ? ' next' : '') + '"><b>' + (k + 1) + '</b><span>' + esc(b.name) + '</span><span>' + (k < lv ? icon('check') : k === lv ? '正在挑战' : '') + '</span></div>').join('');
+  const ba = $('#ln-ba');
+  if (ba) ba.innerHTML = '<span>第 0 代：打 ' + esc(P.BOTS[0].name) + ' 10 场赢 <b>' + L.before + '</b> 场</span><span>现在（第 ' + tr.gen + ' 代）：10 场赢 <b style="color:var(--lime)">' + L.after + '</b> 场</span>';
+  const bt = $('#ln-btn');
+  if (bt) bt.innerHTML = '<button class="go" data-act="train">' + icon(L.running ? 'pause' : 'play') + (L.running ? '暂停训练' : (tr.gen ? '继续训练' : '开始训练')) + '</button><button data-act="hatch">' + icon('reset') + '重新孵化</button>';
+  const cmp = $('#ln-cmp'); if (cmp) cmp.innerHTML = compareHtml();
+}
+function compareHtml() {
+  const row = (lab, b, col) => '<tr><td><span class="who">' + avatar(col) + '<span>' + esc(lab) + '</span></span></td><td class="num">' + f1(b.dash) + '</td><td class="num">' + f1(b.brace) + '</td><td class="num">' + f1(b.feint) + '</td><td class="num">' + Math.round(b.r * 100) + '%</td></tr>';
+  const head = '<table><tr><th></th><th>冲撞次数</th><th>稳住次数</th><th>闪身次数</th><th>平均离中心</th></tr>';
+  if (L.cur && L.prev) return '<p class="small mute">同一个陪练（' + P.BOTS[2].name + '），同 6 个种子，实测：</p><div class="scroll">' + head + row(L.prev.label + ' · ' + L.prev.gen + ' 代', L.prev.b, COL.sky) + row(L.cur.label + ' · ' + L.cur.gen + ' 代', L.cur.b, COL.lime) + '</table></div>';
+  if (!L.styleRef) L.styleRef = ['tricky', 'steady', 'brave'].map(sid => { const rv = P.rivals.find(r => r.style === sid); return rv ? { name: rv.name + '（' + (P.STYLES.find(s => s.id === sid) || {}).name + '）', b: behaviour(rv.fighter.genome) } : null; }).filter(Boolean);
+  return '<p class="small mute">' + (L.cur ? '已记下“' + esc(L.cur.label) + '”的打法。换个口令重新孵化、训练、暂停，这里会把两种打法并排比较。' : '练完暂停一下，就会记下这只宠物的打法。') + '先看三只预训练宠物：性格不同，打法差别很明显（同一陪练、同 6 个种子实测）。</p><div class="scroll">' + head + L.styleRef.map((x, i) => row(x.name, x.b, [COL.sky, '#9a9a9a', COL.lime][i])).join('') + '</table></div>';
+}
+function renderLearn() {
+  if (!L.tr) hatch(false);
+  const chips = HAS_PROMPT
+    ? '<div class="prompt"><input id="ln-prompt" type="text" maxlength="60" aria-label="给宠物的一句口令" placeholder="给它一句口令，例如：稳一点，守住中间" value="' + esc(L.prompt) + '"><button class="go" data-act="useprompt">' + icon('pen') + '用这句口令重新练</button></div>' +
+      '<div class="row">' + (P.PROMPT_EXAMPLES || []).slice(0, 6).map((t, i) => '<button class="chip" data-act="ex" data-i="' + i + '">' + esc(t) + '</button>').join('') + '</div>' +
+      '<div class="row small">' + (L.understood.length ? '<span class="mute">它听懂了：</span>' + L.understood.map(u => '<span class="got-chip">' + esc(u.words) + ' → ' + esc(u.effect) + '</span>').join('') : (L.prompt.trim() ? '<span class="mute">这句没听懂，先按默认的“勇往直前”练。</span>' : '<span class="mute">现在用的是默认性格：勇往直前。</span>')) + '</div>'
+    : '<div class="row">' + P.STYLES.map(s => '<button class="chip' + (L.styleId === s.id ? ' sel' : '') + '" data-act="style" data-k="' + s.id + '">' + esc(s.name) + '</button>').join('') + '</div>';
+  $('#app').innerHTML =
+    '<section class="lead"><div><h2>它是怎么变聪明的</h2><p>刚出生的宠物只会乱撞。按“开始训练”，看它一代代爬上陪练梯子。</p></div></section>' +
+    '<section class="grid g2"><div class="stage"><div class="ringbox" id="ln-ring">' + ringSvg(null) + '</div><div class="cap"><span class="who">' + avatar(COL.lime) + '你的宠物（当前最好的大脑）</span><span class="who">陪练 ' + avatar(BOT_COL) + '</span></div><div class="row" id="ln-btn" style="justify-content:center;margin-top:10px"></div></div>' +
+      '<div class="panel col" id="ln-stats"></div></section>' +
+    '<section class="grid g12"><div class="panel col"><h3>陪练梯子<span class="term">等级 = 能连续打赢几个陪练</span></h3><div class="ladder" id="ln-ladder"></div></div>' +
+      '<div class="panel col"><h3>它的大脑在想什么<span class="term">14 → 10 → 5 的神经网络，实时</span></h3><div id="ln-brain"></div><p class="small mute">亮的圆点是这一帧用力的地方：黄绿色往正方向，蓝色往反方向。训练改的就是这些连线的粗细。</p></div></section>' +
+    '<section class="col"><h3>练之前 vs 练之后<span class="term">同一个陪练，同一个种子</span></h3><div class="vs"><div class="stage"><div class="ringbox" id="ln-b0">' + ringSvg(null) + '</div></div><div class="stage"><div class="ringbox" id="ln-b1">' + ringSvg(null) + '</div></div></div><div class="row small" id="ln-ba" style="justify-content:space-around;gap:6px 24px"></div></section>' +
+    '<section class="panel col"><h3>' + (HAS_PROMPT ? '用一句口令决定它怎么练' : '选一种性格') + '<span class="term">口令 = 训练目标</span></h3>' + chips +
+      '<div id="ln-cmp"></div>' +
+      '<p class="small mute">演示里口令由关键词理解，不接大模型；正式版里训练方式不限（也可以由大模型教练 Agent 来制定训练计划，<b style="color:var(--lime)">尚未实现</b>），裁判只重放对战，不关心大脑是怎么练出来的。</p></section>' +
+    '<details><summary>训练到底在做什么</summary><div><p>每一代，从当前最好的大脑复制出 6 个稍有变化的版本，和下一个陪练、更低级的陪练以及它自己以前的版本各打几场，留下成绩最好的那个（进化策略）。一个版本只有在不掉级的前提下才会被留下，所以等级只升不降。整个过程是确定的：同样的起点、同样的种子，练出完全一样的大脑。</p><p>大脑一共 ' + (P.GENOME_LEN || 195) + ' 个数字。宠物每一帧把看到的 14 个数（离对手多远、离边多远、体力……）送进去，算出 5 个动作的强弱。</p></div></details>';
+  updLearn(); liveDraw('ln-ring'); liveDraw('ln-b0'); liveDraw('ln-b1'); drawBrain(LIVE['ln-ring']);
+}
+
+/* ================= #verify ================= */
+const V = { n: 0, rec: null, orig: null, refs: [null, null, null], replays: [], tam: '' };
+const VA = 3, VB = 2; // 汤圆 (lv 4) vs 布丁 (lv 3): close, short matches
+function vPlay() {
+  const A = P.rivals[VA].fighter, B = P.rivals[VB].fighter;
+  let seed, r;
+  for (let k = 0; k < 40; k++) { V.n++; seed = 2000 + V.n * 13; r = P.runMatch(A, B, seed); if (r.ticks < 520) break; }
+  V.rec = { a: A, b: B, seed, winner: r.winner, ticks: r.ticks, digest: r.digest };
+  V.orig = { winner: r.winner, digest: r.digest, ticks: r.ticks };
+  V.refs = [null, null, null]; V.replays = [r.digest]; V.tam = ''; V.tx = 'a' + P.hash('match' + seed + r.digest) + P.hash(r.digest + seed);
+  vLive();
+}
+function vLive() { const rec = V.rec; live('vf-ring', { fa: rec.a, fb: rec.b, seed: rec.seed, cols: [COL.lime, COL.blue], names: [P.rivals[VA].name, P.rivals[VB].name], onEnd: (o) => { o.paused = true; } }); }
+function vCheck() {
+  V.refs = ['wait', 'wait', 'wait'];
+  [0, 1, 2].forEach(k => enqueue(() => {
+    const rec = V.rec, ok = P.verify(rec), got = P.runMatch(rec.a, rec.b, rec.seed);
+    V.refs[k] = { ok, got }; updVerify();
+  }, 450));
+}
+function updVerify() {
+  const el = $('#vf-card'); if (!el) return;
+  const rec = V.rec, names = [P.rivals[VA].name, P.rivals[VB].name], cols = [COL.lime, COL.blue];
+  const tw = rec.winner !== V.orig.winner, td = rec.digest !== V.orig.digest;
+  el.innerHTML = '<div class="ticket" role="group" aria-label="战绩卡">' +
+    '<div class="f wide">' + avatar(cols[0]) + '<div><div class="k">' + esc(names[0]) + ' 的大脑指纹</div><div class="v">' + P.genomeHash(rec.a.genome) + '</div></div></div>' +
+    '<div class="f wide">' + avatar(cols[1]) + '<div><div class="k">' + esc(names[1]) + ' 的大脑指纹</div><div class="v">' + P.genomeHash(rec.b.genome) + '</div></div></div>' +
+    '<div class="f"><span class="k">种子</span><span class="v">' + rec.seed + '</span></div><div class="f"><span class="k">帧数（30 帧 = 1 秒）</span><span class="v">' + rec.ticks + '</span></div>' +
+    '<div class="f"><span class="k">报上来的胜者</span><span class="v big"><span' + (tw ? ' class="tam"' : '') + '>' + esc(names[rec.winner]) + '</span></span></div>' +
+    '<div class="f"><span class="k">结局指纹</span><span class="v big"><span' + (td ? ' class="tam"' : '') + '>' + rec.digest + '</span></span></div></div>' +
+    '<p class="small mute" style="margin-top:6px">这张卡作为一笔交易记到链上 <span class="sim">模拟</span> <span class="mono">0x' + V.tx + '</span></p>';
+  const rf = $('#vf-refs');
+  if (rf) rf.innerHTML = V.refs.map((r, k) => {
+    const cls = r === null ? '' : r === 'wait' ? 'wait' : r.ok ? 'ok' : 'no';
+    const txt = r === null ? '等你点“请裁判核对”' : r === 'wait' ? '正在重放…' : r.ok ? '重放 ' + r.got.ticks + ' 帧，算出 ' + r.got.digest + '，对上了' : '重放算出：' + names[r.got.winner] + ' 赢，指纹 ' + r.got.digest + '，对不上';
+    return '<div class="ref ' + cls + '">' + refAv(false) + '<b style="color:#fff">裁判 ' + 'ABC'[k] + '</b><span class="mark">' + (cls === 'ok' ? '✓' : cls === 'no' ? '✗' : cls === 'wait' ? '…' : '?') + '</span><span>' + txt + '</span></div>';
+  }).join('');
+  const verdict = $('#vf-verdict');
+  if (verdict) { const done = V.refs.every(r => r && r !== 'wait'); const okn = V.refs.filter(r => r && r.ok).length; verdict.innerHTML = !done ? '' : okn === 3 ? '<span class="okline">' + icon('check') + ' 三位裁判独立重放，结果一致：战绩有效，可以发奖励。</span>' : '<span class="errline">' + icon('cross') + ' 三位裁判都拒绝了：报上来的和重放出来的不一样，这张战绩作废。</span>'; }
+  const rp = $('#vf-rep'); if (rp) rp.innerHTML = '<span class="small mute">放了 ' + V.replays.length + ' 遍，指纹：</span>' + V.replays.map(d => '<span>' + d + '</span>').join('');
+}
+function renderVerify() {
+  if (!V.rec) vPlay();
+  $('#app').innerHTML =
+    '<section class="lead"><div><h2>为什么没人能作弊</h2><p>同一对大脑、同一个种子，比赛结果永远一模一样。所以裁判自己重放一遍，就知道战绩是真是假。</p></div></section>' +
+    '<section class="grid g2" style="align-items:start"><div class="stage"><div class="ringbox" id="vf-ring">' + ringSvg(null) + '</div><div class="row" style="justify-content:center;margin-top:10px"><button class="go" data-act="vplay">' + icon('play') + '打一场新的</button><button data-act="vagain">' + icon('replay') + '同一场，再放一遍</button></div><div class="digests" id="vf-rep" style="justify-content:center;margin-top:10px"></div></div>' +
+      '<div class="col"><div id="vf-card"></div><div class="row"><button class="warnb" data-act="tw">' + icon('pen') + '改一下胜者</button><button class="warnb" data-act="td">' + icon('pen') + '改指纹的一位</button><button data-act="tr">恢复原样</button></div></div></section>' +
+    '<section class="col"><div class="row" style="justify-content:space-between"><h3>三位裁判各自重放<span class="term">验证者调用 PetSim.verify</span></h3><button class="go" data-act="vcheck">' + icon('replay') + '请裁判核对</button></div><div class="refs" id="vf-refs"></div><div id="vf-verdict"></div></section>' +
+    '<details><summary>裁判是怎么算的</summary><div><p>战绩卡里有两个大脑（指纹是大脑全部数字的哈希）、种子、胜者、帧数和结局指纹。裁判拿同样的大脑和种子，从第 0 帧开始重新算一遍，比较胜者、帧数和结局指纹（由最后一帧两只宠物的位置和速度算出）。任何一项对不上，就不认这个战绩。</p><p>模拟只用加减乘除、开方、取绝对值这些在所有机器上结果都一样的运算，所以浏览器里的 JavaScript 和子网里的 Python 算出的指纹逐位相同。哈希在演示中用 FNV-1a。</p></div></details>';
+  updVerify(); liveDraw('vf-ring');
+}
 
 /* ================= #subnet ================= */
-const S = { world: null, cfg: { exec: true, cr: true, mutate: true, wcr: true }, last: null, phase: 6, timer: null };
-const DEF = [
-  ['exec', '只认能重放的证据', '可执行重放', 'spam', 'doc', 'Spammer 编造报告'],
-  ['cr', '答案先封口再公开', '答案 commit-reveal', 'copy', 'copy', 'Copycat 抄答案'],
-  ['mutate', '每轮换新题', '题目随机变异', 'memo', 'book', 'Memorizer 背答案'],
-  ['wcr', '验证者打分先封口', '权重 commit-reveal', 'v3', 'sleep', 'Validator C 偷懒抄权重'],
+const N = { cfg: { replay: true, commit: true, seeds: true, dedupe: true }, round: 0, phase: -1, entries: null, cache: {}, res: null, pairsDone: 0, pairs: [] };
+const DEFS = [
+  ['replay', '重放验证', '裁判自己重放每一场', 'doc', '吹牛的矿工'],
+  ['commit', '封口提交', '先交指纹，大家都交完才公开大脑', 'copy', '抄袭的矿工'],
+  ['seeds', '每轮随机种子', '比赛种子每轮重新抽', 'dice', '背种子的矿工'],
+  ['dedupe', '重复大脑不得分', '一模一样的大脑只算最早交的', 'clones', '开小号的矿工'],
 ];
-const FOE = { spam: 'exec', copy: 'cr', memo: 'mutate' };
-const PH = [
-  ['vault', '发题'], ['search', '搜索'], ['seal', '封口提交'], ['eye', '公开答案'], ['replay', '重放'], ['scale', '投权重'], ['star', '发奖励'],
-];
-const MCOL = { deep: '#5ba87e', you: '#a6e3bf', quick: '#3d7a59', copy: '#d15168', memo: '#f08aa0', spam: '#8e2f42' };
-const MICON = { deep: 'robot', you: 'robot', quick: 'robot', copy: 'copy', memo: 'book', spam: 'doc' };
-function chartHtml(hist) {
-  if (!hist || hist.length < 2) return '<p class="mute small">至少运行 2 轮后显示累计奖励曲线。</p>';
-  const W = 760, H = 260, L = 44, R = 100, T = 12, B = 26;
-  const n = hist.length, last = hist[n - 1].miners;
-  const max = Math.max(1, ...P.MINERS.map(m => last[m.id]));
-  const x = (i) => L + (W - L - R) * (i / (n - 1)), y = (v) => T + (H - T - B) * (1 - v / max);
-  let g = '';
-  for (let k = 0; k <= 4; k++) { const v = max * k / 4; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#262626"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + f0(v) + '</text>'; }
-  g += '<text x="' + L + '" y="' + (H - 6) + '">第 ' + hist[0].epoch + ' 轮</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">第 ' + hist[n - 1].epoch + ' 轮</text>';
-  const ends = P.MINERS.map(m => ({ m, y: y(last[m.id]) })).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
-  P.MINERS.forEach(m => {
-    const pts = hist.map((h, i) => x(i).toFixed(1) + ',' + y(h.miners[m.id]).toFixed(1)).join(' ');
-    g += '<polyline points="' + pts + '" fill="none" stroke="' + MCOL[m.id] + '" stroke-width="' + (m.kind === 'search' ? 2.4 : 2) + '"' + (m.kind === 'search' ? '' : ' stroke-dasharray="5 3"') + ' stroke-linejoin="round"/>';
-  });
-  ends.forEach(e => { g += '<text class="lbl" x="' + (W - R + 8) + '" y="' + (e.y + 4) + '" style="fill:' + MCOL[e.m.id] + '">' + esc(e.m.name) + ' ' + f0(last[e.m.id]) + '</text>'; });
-  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="各矿工累计奖励随轮次变化">' + g + '</svg>';
-}
-function resetSubnet(n) { S.world = P.newWorld(5); S.last = null; for (let i = 0; i < n; i++) S.last = P.runEpoch(S.world, S.cfg); S.phase = 6; }
-function stopPlay() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
-function startPlay() {
-  stopPlay(); if (RM) { S.phase = 6; return; }
-  S.timer = setInterval(() => { if (S.phase >= 6) { stopPlay(); } else S.phase++; renderSubnet(); }, 1400);
-}
-function ringSvg(e) {
-  const cx = 160, cy = 160, r = 118, ph = S.phase;
-  const at = (i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / PH.length; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
-  const circ = 2 * Math.PI * r, frac = ph / PH.length;
-  let g = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#262626" stroke-width="6"/>' +
-    '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#e9f4a4" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (circ * frac).toFixed(1) + ' ' + circ.toFixed(1) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')" style="transition:stroke-dasharray .5s"/>';
-  PH.forEach((p, i) => {
-    const q = at(i), on = i === ph, done = i < ph;
-    const fill = on ? '#e9f4a4' : done ? '#1f2a1f' : '#161616', st = on ? '#e9f4a4' : done ? '#5ba87e' : '#3a3a3a', ic = on ? '#000' : done ? '#5ba87e' : '#7d7d7d';
-    g += '<g style="cursor:pointer" data-act="phgo" data-n="' + i + '"><title>第 ' + (i + 1) + ' 步：' + p[1] + '</title><circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + (on ? 26 : 21) + '" fill="' + fill + '" stroke="' + st + '" stroke-width="2"/>' + gicon(p[0], q[0] - (on ? 13 : 11), q[1] - (on ? 13 : 11), on ? 1.08 : .92, ic) + '</g>';
-  });
-  const cap = phaseCaption(e);
-  g += '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" font-size="13" fill="#bababa">第 ' + (e ? e.epoch : 0) + ' 轮 · 第 ' + (ph + 1) + ' / 7 步</text>' +
-    '<text x="' + cx + '" y="' + (cy + 6) + '" text-anchor="middle" font-size="28" font-weight="800" fill="#fff">' + PH[ph][1] + '</text>' +
-    cap.map((l, i) => '<text x="' + cx + '" y="' + (cy + 32 + i * 17) + '" text-anchor="middle" font-size="12.5" fill="' + (l[1] || '#bababa') + '">' + esc(l[0]) + '</text>').join('');
-  return '<svg class="ring" viewBox="0 0 320 320" role="img" aria-label="一轮的 7 个步骤，当前：' + PH[ph][1] + '">' + g + '</svg>';
-}
-function phaseCaption(e) {
-  if (!e) return [['点“跑一轮”开始']];
-  const c = S.cfg, RED = '#d15168';
-  const honestNodes = P.MINERS.filter(m => m.kind === 'search').reduce((a, m) => a + e.nodes[m.id], 0);
-  const valid = P.MINERS.reduce((a, m) => a + e.tasks.filter(t => e.raw[m.id][t.id].score > 0 && !e.raw[m.id][t.id].fake).length, 0);
+const PHASES = ['封口提交', '公开大脑', '两两对打', '算胜率', '投权重', '发奖励'];
+const VALS = [{ id: 'A', stake: .4, lazy: false }, { id: 'B', stake: .35, lazy: false }, { id: 'C', stake: .25, lazy: true }];
+function seedsFor(cfg, round) { return cfg.seeds ? [0, 1, 2].map(k => (P.rng(round * 977 + k)() * 1e9) >>> 0) : [11, 22, 33]; }
+function buildEntries(cfg) {
+  const you = L.tr && L.tr.gen > 0 ? { g: L.tr.genome.slice(), name: '你的宠物', note: '在“变聪明”页练了 ' + L.tr.gen + ' 代' } : { g: P.newGenome(5), name: '刚孵化', note: '没练过（去“变聪明”页练一练）' };
+  const r = P.rivals, top = r[5];
   return [
-    c.mutate ? [['4 道金库题'], ['随机信标生成新变体']] : [['4 道金库题'], ['和题库一模一样', RED]],
-    [['诚实 Agent 共试了'], [f0(honestNodes) + ' 次调用']],
-    c.cr ? [['只交哈希'], ['别人看不到答案']] : [['答案直接公开'], ['Copycat 可以照抄', RED]],
-    [['公开调用序列'], ['和哈希对得上才算']],
-    c.exec ? [['沙盒里逐条重放'], [valid + ' 份有效']] : [['读报告打分'], ['编造的也拿分', RED]],
-    c.wcr ? [['按质押取中位数'], ['偏离的权重被裁剪']] : [['Validator C'], ['抄上一轮权重', RED]],
-    [['矿工 41 α'], ['验证者 41 α · 所有者 18 α']],
-  ][S.phase];
+    { id: 'm1', name: r[1].name, owner: '矿工 A', note: '练到 ' + r[1].level + ' 级', f: r[1].fighter, col: '#b9e34a' },
+    { id: 'm2', name: r[3].name, owner: '矿工 B', note: '练到 ' + r[3].level + ' 级', f: r[3].fighter, col: COL.sky },
+    { id: 'm3', name: top.name, owner: '矿工 C', note: '练到 ' + top.level + ' 级', f: top.fighter, col: COL.lime },
+    { id: 'you', name: you.name, owner: '你', note: you.note, f: fighterOf(you.g), col: '#f0b90b' },
+    { id: 'liar', name: '吹牛', owner: '矿工 D', note: '没练，自称全胜', f: fighterOf(P.newGenome(9)), col: COL.red, cheat: 'replay' },
+    { id: 'copy', name: '抄袭', owner: '矿工 E', note: cfg.commit ? '看不到别人的大脑，交不出来' : '照抄了' + top.name + '的大脑', f: cfg.commit ? null : top.fighter, col: COL.red, cheat: 'commit' },
+    { id: 'sybil', name: top.name + '的小号', owner: '矿工 C 的小号', note: '同一个大脑再交一次', f: top.fighter, col: COL.red, cheat: 'dedupe' },
+  ];
 }
-function boardHtml(e) {
-  const ph = S.phase, c = S.cfg, maxNodes = Math.max(1, ...P.MINERS.map(m => e.nodes[m.id]));
-  const maxPay = Math.max(.01, ...P.MINERS.map(m => e.pay.miners[m.id]));
-  const cell = (need, html) => '<td class="' + (ph < need ? 'dim' : ph === need ? 'now' : '') + '">' + (ph < need ? '·' : html) + '</td>';
-  const rows = P.MINERS.map(m => {
-    const atk = m.kind !== 'search', hot = atk && !c[FOE[m.id]];
-    const first = e.tasks.map(t => e.raw[m.id][t.id]).find(r => r.seq);
-    let srch, cm;
-    if (!atk) srch = '<span class="minibar" style="width:' + Math.max(4, Math.log10(1 + e.nodes[m.id]) / Math.log10(1 + maxNodes) * 56) + 'px"></span> ' + f0(e.nodes[m.id]) + ' 次';
-    else srch = '<span class="mute">' + { copy: '不搜索，等着抄', memo: '不搜索，背答案', spam: '不搜索，写报告' }[m.id] + '</span>';
-    if (m.id === 'copy') cm = c.cr ? '<span class="mute">' + icon('cross') + ' 看不到答案</span>' : '<span style="color:var(--seal)">' + icon('copy') + ' 照抄公开答案</span>';
-    else if (m.id === 'spam' && !c.exec) cm = '<span style="color:var(--seal)">' + icon('doc') + ' 交一份文字报告</span>';
-    else cm = first ? '<span class="mono">' + icon('seal') + ' 0x' + P.commitHash(first.seq, m.id, 's' + e.epoch) + '</span>' : '<span class="mute">无解</span>';
-    const sq = e.tasks.map(t => { const r = e.raw[m.id][t.id]; if (r.fake) return '<span class="sq fake" title="' + esc(t.title) + '">!</span>'; if (r.score > 0) return '<span class="sq ' + (atk ? 'stolen' : 'ok') + '" title="' + esc(t.title) + '">✓</span>'; return '<span class="sq" title="' + esc(t.title) + '">✗</span>'; }).join('');
-    const wbar = '<span class="minibar' + (atk ? ' atk' : '') + '" style="width:' + (e.yuma.incentive[m.id] * 80) + 'px"></span> ' + (e.yuma.incentive[m.id] * 100).toFixed(0) + '%';
-    const pay = '<span class="minibar' + (atk ? ' atk' : '') + '" style="width:' + (e.pay.miners[m.id] / maxPay * 40) + 'px;background:' + (atk ? '' : 'var(--brass)') + '"></span> <b>+' + e.pay.miners[m.id].toFixed(1) + '</b> α';
-    return '<tr' + (hot ? ' class="hot"' : '') + '><td><span class="who" style="color:' + (atk ? (hot ? 'var(--seal)' : '#8a8a8a') : 'var(--jade)') + '">' + icon(MICON[m.id]) + '<span style="color:#fff">' + esc(m.name) + '</span></span></td>' + cell(1, srch) + cell(2, cm) + cell(4, sq) + cell(5, wbar) + cell(6, pay) + '</tr>';
+const gkey = (f) => P.genomeHash(f.genome);
+function pairResult(fi, fj, seeds) { // wins of i out of 2 * seeds.length (both sides)
+  const k = gkey(fi) + '|' + gkey(fj) + '|' + seeds.join(',');
+  if (N.cache[k] != null) return N.cache[k];
+  let w = 0;
+  seeds.forEach(s => { if (P.runMatch(fi, fj, s).winner === 0) w++; if (P.runMatch(fj, fi, s).winner === 1) w++; });
+  N.cache[k] = w; return w;
+}
+function tourney(cfg, round) {
+  const E = buildEntries(cfg), seeds = seedsFor(cfg, round), G = seeds.length * 2;
+  const act = E.filter(e => e.f);
+  const M = {};
+  act.forEach(a => { M[a.id] = {}; act.forEach(b => { if (a !== b) M[a.id][b.id] = pairResult(a.f, b.f, seeds); }); });
+  const real = {}, claim = {};
+  E.forEach(e => {
+    if (!e.f) { real[e.id] = 0; claim[e.id] = 0; return; }
+    const opp = act.filter(b => b !== e); const w = opp.reduce((s, b) => s + M[e.id][b.id], 0);
+    real[e.id] = opp.length ? w / (opp.length * G) : 0;
+    claim[e.id] = e.id === 'liar' ? 1 : real[e.id];
+  });
+  // duplicates: identical brain fingerprints only count for the earliest commit (list order = commit order)
+  const seen = {}, dup = {};
+  E.forEach(e => { if (!e.f) return; const h = gkey(e.f); dup[e.id] = !!seen[h]; seen[h] = true; });
+  const weightsOf = (useReplay) => { const w = {}; let s = 0; E.forEach(e => { let v = useReplay ? real[e.id] : claim[e.id]; if (cfg.dedupe && dup[e.id]) v = 0; w[e.id] = v; s += v; }); E.forEach(e => { w[e.id] = s ? w[e.id] / s : 0; }); return w; };
+  const VW = {}; VALS.forEach(v => { VW[v.id] = weightsOf(cfg.replay && !v.lazy); });
+  // simplified Yuma: per miner the stake-weighted median, clip each referee to it
+  const cons = {}, inc = {}, vtrust = {}, div = {};
+  E.forEach(e => { const ps = VALS.map(v => ({ w: VW[v.id][e.id], s: v.stake })).sort((a, b) => b.w - a.w); let acc = 0, c = 0; for (const p of ps) { acc += p.s; if (acc > .5) { c = p.w; break; } } cons[e.id] = c; });
+  let incS = 0; E.forEach(e => { inc[e.id] = VALS.reduce((a, v) => a + v.stake * Math.min(VW[v.id][e.id], cons[e.id]), 0); incS += inc[e.id]; });
+  E.forEach(e => { inc[e.id] = incS ? inc[e.id] / incS : 0; });
+  let dS = 0; VALS.forEach(v => { vtrust[v.id] = E.reduce((a, e) => a + Math.min(VW[v.id][e.id], cons[e.id]), 0); div[v.id] = v.stake * vtrust[v.id]; dS += div[v.id]; });
+  VALS.forEach(v => { div[v.id] = dS ? div[v.id] / dS : 0; });
+  return { E, seeds, G, M, real, claim, dup, VW, cons, inc, vtrust, div, alpha: Object.fromEntries(E.map(e => [e.id, 41 * inc[e.id]])), valAlpha: Object.fromEntries(VALS.map(v => [v.id, 41 * div[v.id]])) };
+}
+function runRound(instant) {
+  N.round++; N.entries = buildEntries(N.cfg); N.res = null; N.pairsDone = 0;
+  const act = N.entries.filter(e => e.f), seeds = seedsFor(N.cfg, N.round);
+  N.pairs = []; act.forEach((a, i) => act.forEach((b, j) => { if (i < j) N.pairs.push([a, b]); }));
+  N.phase = 0;
+  const fin = () => { N.res = tourney(N.cfg, N.round); N.phase = 3; updSubnet(); enqueue(() => { N.phase = 4; updSubnet(); }, 1000); enqueue(() => { N.phase = 5; updSubnet(); }, 1000); };
+  if (instant) { N.pairs.forEach(p => pairResult(p[0].f, p[1].f, seeds)); N.pairsDone = N.pairs.length; N.res = tourney(N.cfg, N.round); N.phase = 5; return; }
+  enqueue(() => { N.phase = 1; updSubnet(); }, 900);
+  enqueue(() => { N.phase = 2; updSubnet(); }, 900);
+  N.pairs.forEach((p) => enqueue(() => { pairResult(p[0].f, p[1].f, seeds); N.pairsDone++; updSubnet(); }, 70));
+  enqueue(fin, 300);
+}
+function gains(res) { // what each cheat gets now, and with only its own switch flipped (computed, not guessed)
+  const out = {};
+  DEFS.forEach(d => {
+    if (d[0] === 'seeds') { out.seeds = null; return; }
+    const alt = Object.assign({}, N.cfg); alt[d[0]] = !alt[d[0]];
+    const r2 = tourney(alt, N.round), id = { replay: 'liar', commit: 'copy', dedupe: 'sybil' }[d[0]];
+    out[d[0]] = { now: res.alpha[id], alt: r2.alpha[id], on: N.cfg[d[0]] };
+  });
+  return out;
+}
+function updSubnet() {
+  const E = N.entries, res = N.res, ph = N.phase;
+  const steps = $('#sn-steps'); if (steps) steps.innerHTML = PHASES.map((p, i) => '<span class="' + (i === ph ? 'on' : i < ph ? 'done' : '') + '">' + p + '</span>').join('');
+  const mi = $('#sn-miners');
+  if (mi && E) mi.innerHTML = E.map(e => {
+    const hot = e.cheat && res && res.alpha[e.id] > .05;
+    const env = !e.f ? '<span class="env">没交</span>' : ph < 1 ? '<span class="env">' + icon('seal') + ' ' + P.hash(gkey(e.f) + e.id + 'salt' + N.round) + '</span>' : '<span class="env" style="color:#fff">' + icon('eye') + ' ' + gkey(e.f) + '</span>';
+    return '<div class="miner' + (e.cheat ? ' cheat' : '') + (hot ? ' hot' : '') + '">' + avatar(e.col) + '<b>' + esc(e.name) + '</b><span class="small mute">' + esc(e.owner) + '</span>' + env + '<span class="small mute">' + esc(e.note) + '</span>' + (res && ph >= 5 ? '<b style="color:' + (e.cheat ? (res.alpha[e.id] > .05 ? 'var(--red)' : 'var(--g1)') : 'var(--lime)') + '">+' + f1(res.alpha[e.id]) + ' α</b>' : '') + '</div>';
   }).join('');
-  return '<div class="scroll"><table class="board"><tr><th>矿工</th><th>搜索</th><th>提交 / 公开</th><th>验证者重放 4 题</th><th>共识权重</th><th>本轮奖励</th></tr>' + rows + '</table></div>';
+  const mx = $('#sn-grid');
+  if (mx && E) {
+    const act = E.filter(e => e.f), seeds = seedsFor(N.cfg, N.round), G = seeds.length * 2;
+    const has = (a, b) => N.cache[gkey(a.f) + '|' + gkey(b.f) + '|' + seeds.join(',')] != null || N.cache[gkey(b.f) + '|' + gkey(a.f) + '|' + seeds.join(',')] != null;
+    const val = (a, b) => { const k1 = gkey(a.f) + '|' + gkey(b.f) + '|' + seeds.join(','); if (N.cache[k1] != null) return N.cache[k1]; return G - N.cache[gkey(b.f) + '|' + gkey(a.f) + '|' + seeds.join(',')]; };
+    mx.innerHTML = ph < 2 ? '<p class="small mute">大脑公开以后，每两个大脑在 ' + seeds.length + ' 个种子上各打两场（两边都打）。</p>' :
+      '<div class="scroll"><table class="mx"><tr><th></th>' + act.map(e => '<th>' + esc(e.name.slice(0, 4)) + '</th>').join('') + '</tr>' + act.map(a => '<tr><th style="text-align:right">' + esc(a.name.slice(0, 6)) + '</th>' + act.map(b => {
+        if (a === b) return '<td class="self"></td>';
+        if (!has(a, b)) return '<td class="pend">·</td>';
+        const w = val(a, b), t = w / G;
+        return '<td style="background:' + (t > .5 ? 'rgba(91,168,126,' + (.35 + t * .65) + ')' : t === .5 ? '#555' : 'rgba(70,70,70,' + (.4 + (1 - t) * .4) + ')') + ';color:' + (t > .5 ? '#000' : '#ddd') + '" title="' + esc(a.name) + ' 对 ' + esc(b.name) + '：赢 ' + w + ' / ' + G + '">' + w + '</td>';
+      }).join('') + '</tr>').join('') + '</table></div><p class="small mute">格子里是行上的大脑赢了几场（共 ' + G + ' 场）。种子：' + seeds.join('、') + '</p>';
+  }
+  const bars = $('#sn-bars');
+  if (bars) bars.innerHTML = !res || ph < 3 ? '' :
+    '<h3>胜率<span class="term">虚线框 = 自己报的</span></h3><div class="bars">' + E.map(e => '<div class="bar"><span>' + esc(e.name) + '</span><span class="tr">' + (res.claim[e.id] !== res.real[e.id] ? '<i class="claim" style="width:' + (res.claim[e.id] * 100) + '%"></i>' : '') + '<i class="' + (e.cheat ? 'atk' : '') + '" style="width:' + (res.real[e.id] * 100) + '%"></i></span><span class="num small">' + Math.round(res.real[e.id] * 100) + '%' + (res.claim[e.id] !== res.real[e.id] ? ' <span style="color:var(--red)">报' + Math.round(res.claim[e.id] * 100) + '%</span>' : '') + '</span></div>').join('') + '</div>' +
+    (ph >= 4 ? '<h3 style="margin-top:10px">裁判投的权重<span class="term">按质押取中位数，偏离的被裁掉</span></h3><div class="row small">' + VALS.map(v => '<span class="who">' + refAv(v.lazy) + '裁判 ' + v.id + (v.lazy ? '（偷懒，不重放）' : '') + ' · 质押 ' + Math.round(v.stake * 100) + '% · 信任度 ' + f2(res.vtrust[v.id]) + (ph >= 5 ? ' · <b style="color:' + (v.lazy && N.cfg.replay ? 'var(--g1)' : 'var(--lime)') + '">+' + f1(res.valAlpha[v.id]) + ' α</b>' : '') + '</span>').join('') + '</div>' +
+      '<div class="bars" style="margin-top:6px">' + E.map(e => '<div class="bar"><span>' + esc(e.name) + '</span><span class="tr"><i class="alpha" style="width:' + (res.inc[e.id] * 100 / Math.max(.01, ...E.map(x => res.inc[x.id]))) + '%"></i></span><span class="num small">' + Math.round(res.inc[e.id] * 100) + '%</span></div>').join('') + '</div>' : '') +
+    (ph >= 5 ? '<h3 style="margin-top:10px">这一轮的 100 α 怎么分</h3><div class="split"><i style="width:41%;background:var(--lime)">矿工 41</i><i style="width:41%;background:var(--green)">裁判 41</i><i style="width:18%;background:#9a9a9a">子网主 18</i></div>' : '');
+  const sw = $('#sn-sw');
+  if (sw) {
+    const gn = res && ph >= 5 ? gains(res) : null;
+    sw.innerHTML = DEFS.map(d => {
+      const on = N.cfg[d[0]], g = gn && gn[d[0]];
+      let gain = '';
+      if (d[0] === 'seeds') gain = on ? '每轮种子不一样，提前对着种子调大脑没用' : '种子固定成 11、22、33：谁都能提前对着这三局专门调大脑。这个好处本页不算成数字，只说明。';
+      else if (g) gain = '这一轮' + d[4] + '拿到 <b>' + f1(g.now) + ' α</b>；' + (on ? '关掉这道防线它会拿到 ' + f1(g.alt) + ' α' : '打开这道防线它只拿 ' + f1(g.alt) + ' α');
+      else gain = '开一轮看看' + d[4] + '能拿多少';
+      return '<label class="sw' + (on ? '' : ' off') + '"><input type="checkbox" role="switch" data-act="def" data-k="' + d[0] + '"' + (on ? ' checked' : '') + '><div class="row" style="justify-content:space-between"><span class="knob" aria-hidden="true"></span><span class="pill ' + (on ? 'good">开' : 'bad">关') + '</span></div><div><div class="nm">' + d[1] + '</div><div class="small mute">' + d[2] + '</div></div><div class="row small" style="gap:8px;flex-wrap:nowrap">' + icon(d[3]) + '<span class="gain">' + gain + '</span></div></label>';
+    }).join('');
+  }
 }
 function renderSubnet() {
-  if (!S.world) resetSubnet(5);
-  const w = S.world, e = S.last, c = S.cfg;
-  const tot = Object.values(w.cumMiner).reduce((a, b) => a + b, 0) || 1, vt = Object.values(w.cumVal).reduce((a, b) => a + b, 0) || 1;
-  const atkShare = (w.cumMiner.copy + w.cumMiner.memo + w.cumMiner.spam) / tot, lazy = w.cumVal.v3 / vt;
-  const maxM = Math.max(1, ...Object.values(w.cumMiner)), maxV = Math.max(1, ...Object.values(w.cumVal));
-  const playing = !!S.timer;
+  if (!N.entries) runRound(true);
   $('#app').innerHTML =
-    '<section class="lead"><div><h2>一轮比赛怎么跑</h2><p>6 个机器人抢 4 道题，3 个验证者重放打分。关掉任何一道防线，对应的作弊者就会亮红、开始分钱。</p></div>' +
-      '<div class="row"><button class="go" data-act="ep" data-n="1">' + icon('play') + '跑一轮</button><button data-act="ep" data-n="10">快进 10 轮</button><button data-act="sreset" aria-label="清零重来">' + icon('reset') + '清零</button></div></section>' +
-    '<section class="stage" style="padding:16px"><div class="loopwrap"><div>' + ringSvg(e) +
-      '<div class="steps" style="margin-top:8px"><button data-act="ph" data-d="-1" aria-label="上一步"' + (S.phase <= 0 || !e ? ' disabled' : '') + '>' + icon('prev') + '</button><button data-act="phplay" aria-label="' + (playing ? '暂停' : '从头播放这一轮') + '">' + icon(playing ? 'pause' : 'play') + (playing ? '暂停' : '播放这一轮') + '</button><button data-act="ph" data-d="1" aria-label="下一步"' + (S.phase >= 6 || !e ? ' disabled' : '') + '>' + icon('next') + '</button></div></div>' +
-      '<div style="min-width:0">' + (e
-        ? '<div class="row small mute" style="margin-bottom:6px;gap:6px 10px">本轮题目：' + e.tasks.map(t => '<span class="pill">' + icon('vault') + ' ' + esc(t.title) + '</span>').join('') + '</div>' + boardHtml(e) +
-          '<div class="row small" style="gap:8px 18px;margin-top:8px">' + P.VALIDATORS.map(v => '<span class="who" style="font-weight:400;color:' + (v.lazy ? (c.wcr ? '#8a8a8a' : 'var(--seal)') : 'var(--jade)') + '">' + icon(v.lazy ? 'sleep' : 'replay') + '<span style="color:#fff">' + v.name + '</span> <span class="mute">' + (v.lazy ? '不重放' : '重放') + (S.phase >= 6 ? ' · +' + e.pay.validators[v.id].toFixed(1) + ' α' : '') + '</span></span>').join('') + '</div>' +
-          '<p class="small mute" style="margin-top:8px"><span class="sq ok">✓</span>重放成功　<span class="sq stolen">✓</span>作弊者混到的分　<span class="sq fake">!</span>没重放就给了分　<span class="sq">✗</span>没解出</p>'
-        : '<p class="mute">点“跑一轮”开始。</p>') + '</div></div></section>' +
-    '<section style="display:flex;flex-direction:column;gap:12px"><h3>四道防线<span class="term">点开关拆掉一道，自动清零重跑 10 轮</span></h3><div class="switches">' +
-      DEF.map(d => {
-        const on = c[d[0]], val = d[3] === 'v3' ? w.cumVal.v3 : w.cumMiner[d[3]], max = d[3] === 'v3' ? maxV : maxM;
-        return '<label class="sw' + (on ? '' : ' off') + '"><input type="checkbox" role="switch" id="def-' + d[0] + '" data-act="def" data-k="' + d[0] + '"' + (on ? ' checked' : '') + '>' +
-          '<div class="row" style="justify-content:space-between"><span class="knob" aria-hidden="true"></span><span class="pill ' + (on ? 'good">开' : 'bad">关') + '</span></div>' +
-          '<div><div class="nm">' + d[1] + '</div><div class="term" style="margin:0">' + d[2] + '</div></div>' +
-          '<div class="foe"><span class="face">' + icon(d[4]) + '</span><span>' + (on ? '拦住了 ' : '放进来了 ') + esc(d[5]) + '<br><b style="color:' + (on ? 'var(--mute)' : 'var(--seal)') + '">' + f0(val) + ' α</b> 累计</span></div>' +
-          '<div class="foebar"><i style="width:' + (val / max * 100).toFixed(1) + '%"></i></div></label>';
-      }).join('') + '</div></section>' +
-    '<section class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3>每个机器人累计拿到的奖励 α<span class="term">实线诚实，虚线作弊</span></h3><div class="figs"><div><div class="big ' + (atkShare > 0.05 ? 'bad' : 'good') + '">' + (atkShare * 100).toFixed(1) + '%</div><div class="l">被作弊者拿走</div></div><div><div class="big ' + (lazy > 0.2 ? 'bad' : 'good') + '">' + (lazy * 100).toFixed(1) + '%</div><div class="l">偷懒验证者的分红（质押占 25%）</div></div></div></div>' + chartHtml(w.history) + '</section>' +
-    (e ? '<details><summary>看数据：第 ' + e.epoch + ' 轮的完整表格</summary><div>' +
-      '<div class="scroll"><table><tr><th>矿工</th><th>类型</th><th class="num">本轮得分</th><th class="num">共识权重</th><th class="num">本轮 α</th><th class="num">累计 α</th><th>本轮发生了什么</th></tr>' +
-      P.MINERS.map(m => '<tr><td><b>' + m.name + '</b></td><td class="small mute">' + m.role + '</td><td class="num mono">' + f2(e.score[m.id]) + '</td><td class="num mono">' + f2(e.yuma.incentive[m.id]) + '</td><td class="num mono">' + e.pay.miners[m.id].toFixed(1) + '</td><td class="num mono">' + f0(w.cumMiner[m.id]) + '</td><td class="small mute">' + (e.notes[m.id][0] || '搜索了 ' + f0(e.nodes[m.id]) + ' 次调用，解出 ' + e.tasks.filter(t => e.raw[m.id][t.id].score > 0).length + ' / 4 题') + '</td></tr>').join('') + '</table></div>' +
-      '<div class="scroll"><table><tr><th>验证者</th><th class="num">质押</th><th class="num">vtrust</th><th class="num">本轮分红 α</th><th class="num">累计 α</th></tr>' +
-      P.VALIDATORS.map(v => '<tr><td><b>' + v.name + '</b> <span class="small mute">' + v.role + '</span></td><td class="num mono">' + (v.stake * 100) + '%</td><td class="num mono">' + f2(e.yuma.vtrust[v.id]) + '</td><td class="num mono">' + e.pay.validators[v.id].toFixed(1) + '</td><td class="num mono">' + f0(w.cumVal[v.id]) + '</td></tr>').join('') + '</table></div>' +
-      '<p>Validator C：' + e.lazyNote + '。</p>' +
-      '<div class="scroll"><table><tr><th>题目</th><th>变体</th><th>解出的矿工</th></tr>' + e.tasks.map(t => '<tr><td>' + t.title + '</td><td class="mono small">' + t.id + '</td><td class="small">' + (P.MINERS.filter(m => e.raw[m.id][t.id].score > 0 && !e.raw[m.id][t.id].fake).map(m => m.name).join('、') || '<span class="mute">无人解出</span>') + '</td></tr>').join('') + '</table></div>' +
-      '<p>每轮排放 100 α：矿工 41%，验证者 41%，子网所有者 18%。得分 = 严重度 × (0.6 + 0.4 × 最短步数 / 实际步数)，同一道题的奖励由解出者均分，开两个相同的号不会多拿，抄袭只会稀释。</p></div></details>' : '');
+    '<section class="lead"><div><h2>子网怎么分奖励</h2><p>每一轮，矿工交上自己练的大脑，裁判让它们两两对打。赢得多的大脑分得多。</p></div><div class="row"><button class="go" data-act="round">' + icon('play') + '开一轮</button><button data-act="roundnow">直接看结果</button></div></section>' +
+    '<div class="steps" id="sn-steps"></div>' +
+    '<section class="miners" id="sn-miners"></section>' +
+    '<section class="grid g2" style="align-items:start"><div class="panel col" id="sn-grid"></div><div class="panel col" id="sn-bars"></div></section>' +
+    '<section class="col"><h3>四道防线<span class="term">点开关，这一轮立刻按新规则重算</span></h3><div class="switches" id="sn-sw"></div></section>' +
+    '<details><summary>这一页按什么规则算</summary><div><ul>' +
+      '<li>参赛的有 7 份：三位矿工各交一个预训练大脑（2、4、6 级），你在“变聪明”页练的大脑，以及三种作弊：吹牛（没练过的大脑，自称全胜）、抄袭（照抄 6 级大脑）、小号（6 级大脑的主人用另一个账号再交一份）。裁判 C 偷懒：不重放，直接用矿工自己报的胜率。</li>' +
+      '<li>对打：每两个交了大脑的参赛者，在 3 个种子上各打两场（两边都打），全部是真实的 PetSim 比赛。胜率 = 赢的场数 / 打的场数。</li>' +
+      '<li>重放验证开：诚实裁判用重放出来的胜率；关：所有裁判都只能用矿工自己报的胜率（吹牛的报 100%）。</li>' +
+      '<li>封口提交开：大家先交指纹，交完才公开，抄袭的人当时看不到别人的大脑，交不出东西；关：可以照抄最强的大脑。</li>' +
+      '<li>重复大脑不得分开：指纹一模一样的大脑，只有最早交的那份算分。所以抄袭在封口关掉时，仍会被这一条拦住（两道防线叠在一起）。</li>' +
+      '<li>每轮随机种子：关掉时种子固定，矿工可以专门针对这几局调大脑。这种好处要真的去调才能量出来，本页只说明，不编数字。</li>' +
+      '<li>权重：每位裁判把胜率归一化成权重；每个参赛者取按质押加权的中位数作为共识，裁判超出共识的部分被裁掉（简化版 Yuma，没有 bonds）。矿工的 41 α 按裁剪后的权重分，裁判的 41 α 按“质押 × 信任度”分，子网主拿 18 α。</li>' +
+    '</ul></div></details>';
+  updSubnet();
 }
 
-/* ================= #agents ================= */
-const E = { eco: null, timer: null, prev: null };
-const ST = { escrowed: ['已托管', 'warn'], open: ['Agent 攻击中', ''], committed: ['已 commit', ''], broken: ['已攻破', 'bad'], survived: ['存活', 'good'] };
-function snap(eco) {
-  const t = P.econTvl(eco);
-  return { inflow: Object.assign({}, eco.inflow), vaults: t.vaults, earned: eco.agents.reduce((a, x) => a + x.earned, 0), compute: eco.compute, out: t.out, certs: eco.certs.length };
+/* ================= #money ================= */
+const MO = { res: { bsc: 50000, base: 50000, hood: 50000, fiat: 20000 }, supply: 170000, hold: { me: 0, others: 165000, sponsor: 5000, game: 0, pm: 0 }, src: 'base', dst: 'bsc', amt: 500, txs: [], last: null, msg: '', err: '', n: 0 };
+const FEE = 0.003;
+function mtx(t) { MO.n++; MO.txs.push({ h: '0x' + P.hash('tx' + MO.n + t) + P.hash(t + MO.n), t }); if (MO.txs.length > 40) MO.txs.shift(); }
+const sumRes = () => MO.res.bsc + MO.res.base + MO.res.hood + MO.res.fiat;
+const sumHold = () => MO.hold.me + MO.hold.others + MO.hold.sponsor + MO.hold.game + MO.hold.pm;
+function mAct(a) {
+  MO.err = ''; MO.msg = ''; const amt = MO.amt;
+  if (a === 'topup') { MO.res[MO.src] += amt; MO.supply += amt; MO.hold.me += amt; MO.last = { k: 'in', c: MO.src, v: amt }; MO.msg = '从 ' + CN[MO.src] + ' 存入 ' + f0(amt) + '，铸出 ' + f0(amt) + ' pbUSD'; mtx((MO.src === 'fiat' ? '法币充值经合作方换成稳定币，' : '桥入稳定币，') + '铸出 ' + amt + ' pbUSD（模拟）'); }
+  else if (a === 'withdraw') {
+    const fee = amt * FEE, out = amt - fee;
+    if (MO.hold.me < amt) { MO.err = '演示余额不够：先充值，或选小一点的金额。'; return; }
+    if (MO.res[MO.dst] < out) { MO.err = CN[MO.dst] + ' 的储备不够，换一个提现去处。'; return; }
+    MO.res[MO.dst] -= out; MO.supply -= out; MO.hold.me -= amt; MO.hold.pm += fee; MO.last = { k: 'out', c: MO.dst, v: out };
+    MO.msg = '提现 ' + f0(amt) + ' pbUSD → 在 ' + CN[MO.dst] + ' 收到 ' + f2(out) + '（手续费 ' + f2(fee) + '，gas 0）'; mtx('销毁 ' + amt + ' pbUSD，提现到 ' + CN[MO.dst] + ' ' + f2(out) + '（模拟）');
+  } else if (a === 'swap') {
+    if (MO.src === MO.dst) { MO.err = '选两个不同的地方才能兑换。'; return; }
+    const fee = amt * FEE, out = amt - fee;
+    if (MO.res[MO.dst] < out) { MO.err = CN[MO.dst] + ' 的储备不够。'; return; }
+    MO.res[MO.src] += amt; MO.supply += amt; MO.res[MO.dst] -= out; MO.supply -= out; MO.hold.pm += fee; MO.last = { k: 'swap', c: MO.src, d: MO.dst, v: amt };
+    MO.msg = '在 ' + CN[MO.src] + ' 付 ' + f0(amt) + ' → 在 ' + CN[MO.dst] + ' 收到 ' + f2(out); mtx('跨链兑换 ' + CN[MO.src] + ' → ' + CN[MO.dst] + ' ' + f2(out) + '（模拟）');
+  } else if (a === 'spend') {
+    if (MO.hold.me < 20) { MO.err = '演示余额不够 20。'; return; }
+    MO.hold.me -= 20; MO.hold.game += 20; MO.last = { k: 'spend', v: 20 }; MO.msg = '买了一份训练能量（20 pbUSD）'; mtx('买训练能量 20 pbUSD（模拟）');
+  } else if (a === 'win') {
+    if (MO.hold.sponsor < 30) { MO.err = '赞助奖池空了。'; return; }
+    MO.hold.sponsor -= 30; MO.hold.me += 30; MO.last = { k: 'win', v: 30 }; MO.msg = '比赛奖励 30 pbUSD，来自赞助奖池'; mtx('比赛奖励 30 pbUSD，来自赞助奖池（模拟）');
+  }
 }
-function initEco() { E.eco = P.newEconomy(11); for (let i = 0; i < 5; i++) P.econTick(E.eco); E.prev = snap(E.eco); P.econTick(E.eco); }
-function stepEco() { E.prev = snap(E.eco); P.econTick(E.eco); }
-function txHash(s) { return '0x' + P.hash(s) + P.hash(s + '#'); }
-function renderAgents() {
-  if (!E.eco) initEco();
-  const eco = E.eco, t = P.econTvl(eco), cur = snap(eco), pv = E.prev || cur;
-  const d = { vaults: cur.vaults - pv.vaults, earned: cur.earned - pv.earned, compute: cur.compute - pv.compute, out: cur.out - pv.out };
-  const dIn = {}; SC.forEach(c => { dIn[c] = cur.inflow[c] - pv.inflow[c]; });
-  const inSum = SC.reduce((a, c) => a + dIn[c], 0), dEsc = Math.max(0, inSum - d.vaults);
-  const lab = (x) => (x > 0.5 ? '+' + f0(x) : '');
-  const act = (x) => (x > 0.5 ? { lit: true, n: Math.min(4, 1 + Math.floor(Math.log10(x))) } : { lit: false, n: 0 });
-  const fiatIn = W.fiat.minted;
-  const nodes = (L) => {
-    const p = (w, tl) => { const q = pos(L, w, tl); return { x: q[0], y: q[1], w: q[2] }; };
-    return [
-      Object.assign({ id: 'bsc', label: L === 'w' ? 'BNB Chain' : 'BNB', val: f0(eco.inflow.bsc), chain: 'bsc', tone: 'money' }, p([105, 60, 170], [75, 50, 125])),
-      Object.assign({ id: 'base', label: 'Base', val: f0(eco.inflow.base), chain: 'base', tone: 'money' }, p([105, 150, 170], [210, 50, 125])),
-      Object.assign({ id: 'hood', label: 'Robinhood', val: f0(eco.inflow.hood), chain: 'hood', tone: 'money' }, p([105, 240, 170], [345, 50, 125])),
-      Object.assign({ id: 'fiat', label: '法币合作方', val: f0(fiatIn), sub: '模拟', icon: 'bank', tone: 'money', dash: true }, p([105, 370, 170], [345, 190, 125])),
-      Object.assign({ id: 'pool', label: '储备池', val: f0(t.reserve), sub: 'pbUSD 流通 = 储备', icon: 'pool', tone: 'money', hot: true }, p([360, 210, 190], [140, 190, 200])),
-      Object.assign({ id: 'esc', label: '赏金托管', val: f0(t.locked), sub: '已交付证明 ' + eco.certs.length + ' 份', icon: 'vault', tone: 'task' }, p([610, 100, 185], [110, 330, 180])),
-      Object.assign({ id: 'vault', label: 'Agent 金库', val: f0(t.vaults), sub: '出资人存入', icon: 'user', tone: 'money' }, p([610, 320, 185], [310, 330, 180])),
-      Object.assign({ id: 'ag', label: '3 个 Agent', val: f0(t.wallets), sub: '钱包合计 pbUSD', icon: 'robot', tone: 'proof' }, p([855, 210, 185], [210, 470, 220])),
-      Object.assign({ id: 'cmp', label: '买算力', val: f0(eco.compute), sub: '推理 / 算力子网', icon: 'chip', tone: 'task' }, p([1090, 100, 175], [110, 610, 180])),
-      Object.assign({ id: 'out', label: '兑出到任意链', val: f0(t.out), sub: '代扣 0.3% 共 ' + f0(eco.redeemFees), icon: 'out', tone: 'money' }, p([1090, 320, 175], [310, 610, 180])),
-    ];
-  };
-  const edges = (L) => [
-    Object.assign({ a: 'bsc', b: 'pool', label: L === 'w' ? lab(dIn.bsc) : '', shape: L === 'w' ? 'h' : 'v' }, act(dIn.bsc)),
-    Object.assign({ a: 'base', b: 'pool', label: L === 'w' ? lab(dIn.base) : '', shape: L === 'w' ? 'h' : 'v' }, act(dIn.base)),
-    Object.assign({ a: 'hood', b: 'pool', label: L === 'w' ? lab(dIn.hood) : '', shape: L === 'w' ? 'h' : 'v' }, act(dIn.hood)),
-    { a: 'fiat', b: 'pool', dash: true, shape: L === 'w' ? 'v' : 'h', lit: fiatIn > 0, n: fiatIn > 0 ? 1 : 0 },
-    Object.assign({ a: 'pool', b: 'esc', label: lab(dEsc) }, act(dEsc)),
-    Object.assign({ a: 'pool', b: 'vault', label: lab(d.vaults) }, act(d.vaults)),
-    Object.assign({ a: 'esc', b: 'ag', tone: 'proof', label: lab(d.earned) }, act(d.earned)),
-    { a: 'vault', b: 'ag', dash: true, lit: false, n: 0 },
-    Object.assign({ a: 'ag', b: 'cmp', tone: 'task', label: lab(d.compute) }, act(d.compute)),
-    Object.assign({ a: 'ag', b: 'out', label: lab(d.out) }, act(d.out)),
+function renderMoney() {
+  const l = MO.last || {}, lit = (k, c) => l.k === k && (c == null || l.c === c);
+  const nodes = (Ly) => [
+    Object.assign({ id: 'bsc', label: Ly === 'w' ? 'BNB Chain' : 'BNB', val: f0(MO.res.bsc), chain: 'bsc', tone: 'money', hot: l.c === 'bsc' || l.d === 'bsc' }, at(Ly, [105, 60, 170], [75, 50, 125])),
+    Object.assign({ id: 'base', label: 'Base', val: f0(MO.res.base), chain: 'base', tone: 'money', hot: l.c === 'base' || l.d === 'base' }, at(Ly, [105, 150, 170], [210, 50, 125])),
+    Object.assign({ id: 'hood', label: 'Robinhood', val: f0(MO.res.hood), chain: 'hood', tone: 'money', hot: l.c === 'hood' || l.d === 'hood' }, at(Ly, [105, 240, 170], [345, 50, 125])),
+    Object.assign({ id: 'fiat', label: '法币合作方', val: f0(MO.res.fiat), sub: '持牌 · 模拟', icon: 'bank', tone: 'money', dash: true, hot: l.c === 'fiat' || l.d === 'fiat' }, at(Ly, [105, 360, 170], [345, 190, 125])),
+    Object.assign({ id: 'pool', label: '储备池', val: f0(sumRes()), sub: 'pbUSD 流通 ' + f0(MO.supply), icon: 'pool', tone: 'money', hot: true }, at(Ly, [370, 200, 200], [140, 190, 200])),
+    Object.assign({ id: 'me', label: '你的 pbUSD', val: f2(MO.hold.me), sub: '演示余额', pet: 'pet', tone: 'money' }, at(Ly, [640, 200, 190], [150, 330, 200])),
+    Object.assign({ id: 'spend', label: '训练能量 · 装扮', val: f0(MO.hold.game), sub: '游戏里花掉的', icon: 'bolt', tone: 'task' }, at(Ly, [900, 90, 200], [110, 470, 180])),
+    Object.assign({ id: 'spon', label: '赞助奖池', val: f0(MO.hold.sponsor), sub: '品牌出的奖金', icon: 'gift', tone: 'proof' }, at(Ly, [640, 370, 190], [345, 330, 130])),
+    Object.assign({ id: 'out', label: '提现', val: f2(MO.hold.pm), sub: '累计手续费 0.3%', icon: 'out', tone: 'money' }, at(Ly, [900, 310, 200], [310, 470, 180])),
   ];
-  const maxB = Math.max(...eco.agents.map(a => a.budget));
-  const txs = eco.log.slice(-7).reverse();
+  const E = (o) => Object.assign(o, o.lit ? { n: 3 } : { n: 0, lit: false });
+  const edges = (Ly) => ['bsc', 'base', 'hood'].map(c => E({ a: c, b: 'pool', shape: Ly === 'w' ? 'h' : 'v', lit: lit('in', c) || lit('swap', c) }))
+    .concat([E({ a: 'fiat', b: 'pool', dash: true, shape: Ly === 'w' ? 'v' : 'h', lit: lit('in', 'fiat') || lit('swap', 'fiat') }),
+      E({ a: 'pool', b: 'me', label: '1:1', lit: lit('in') }), E({ a: 'me', b: 'spend', tone: 'task', lit: lit('spend') }),
+      E({ a: 'spon', b: 'me', tone: 'proof', label: Ly === 'w' ? '比赛奖励' : '奖励', lit: lit('win') }), E({ a: 'me', b: 'out', label: '−0.3%', lit: lit('out') })]);
+  const pick = (act, cur, list) => '<div class="row">' + list.map(c => '<button class="chip' + (cur === c ? ' sel' : '') + '" data-act="' + act + '" data-k="' + c + '" aria-pressed="' + (cur === c) + '"><span class="dot c-' + c + '"></span>' + CN[c] + '</button>').join('') + '</div>';
+  const maxR = Math.max(60000, ...Object.values(MO.res)), places = ['bsc', 'base', 'hood', 'fiat'];
+  const fee = MO.amt * FEE;
   $('#app').innerHTML =
-    '<section class="lead"><div><h2>钱怎么流动</h2><p>亮起来的线是刚才这一步真正发生的资金流动，数字是金额。Agent 自己接单、买算力、领奖、把出资人的分润兑回原链。</p></div>' +
-      '<div class="row"><button class="go" data-act="auto">' + icon(E.timer ? 'pause' : 'play') + (E.timer ? '暂停' : '自动运行') + '</button><button data-act="tick">' + icon('next') + '前进一步</button><button data-act="ereset">' + icon('reset') + '重置</button></div></section>' +
-    '<section class="stage">' + dual('ag', { W: 1200, H: 430 }, { W: 420, H: 670 }, nodes, edges) +
-      '<div class="row small mute" style="padding:4px 10px 6px;gap:6px 18px"><span>时间步 <b style="color:#fff">' + eco.tick + '</b></span><span>累计桥入 <b style="color:var(--brass)">' + f0(t.total) + '</b></span><span>免 gas 操作 <b style="color:#fff">' + eco.gasless + '</b> 次</span><span><span class="sim">模拟</span> 跨链桥、储备池和结算都是模拟</span></div></section>' +
-    '<div class="grid g2"><section class="stack" style="display:flex;flex-direction:column;gap:10px"><h3>每一步都是一笔链上交易<span class="term">模拟交易记录，哈希为 FNV 演示值</span></h3><div class="ticker">' +
-      txs.map(l => '<div><span class="hx">' + txHash(l.tick + l.text) + '</span><span><i class="dot c-' + l.chain + '"></i></span><span class="tx" title="' + esc(l.text) + '">' + esc(l.text) + '</span></div>').join('') + '</div></section>' +
-    '<section class="grid g3" style="align-content:start">' + eco.agents.map(a => '<div class="panel agent"><div class="hd">' + icon('robot') + '<div><b>' + a.name + '</b><br><span class="small mute"><i class="dot c-' + a.home + '"></i>' + CN[a.home] + '</span></div></div><div class="big lime" style="font-size:26px">' + f0(a.balance) + '</div><div class="small mute">钱包 pbUSD · 攻破 ' + a.wins + ' 次</div><div class="small mute">算力预算</div><div class="meter"><i style="width:' + (Math.log10(a.budget) / Math.log10(Math.max(10, maxB)) * 100).toFixed(0) + '%"></i></div></div>').join('') + '</section></div>' +
-    '<details><summary>看数据：赏金、证明和完整事件流</summary><div>' +
-      '<div class="scroll"><table><tr><th>#</th><th>来源链</th><th>协议</th><th class="num">稳定币</th><th>状态</th></tr>' + eco.bounties.slice(-9).reverse().map(b => '<tr><td class="mono">' + b.id + '</td><td class="small" style="white-space:nowrap"><span class="dot c-' + b.chain + '"></span>' + CN[b.chain] + '</td><td>' + b.protocol + '</td><td class="num mono">' + f0(b.amount) + '</td><td><span class="pill ' + ST[b.status][1] + '">' + ST[b.status][0] + '</span>' + (b.winners ? ' <span class="small mute">' + b.winners.join('、') + '</span>' : '') + '</td></tr>').join('') + '</table></div>' +
-      '<h3>回传到原链的证明</h3><div class="log">' + (eco.certs.slice(-8).reverse().map(c => '<div><span class="dot c-' + c.chain + '"></span>#' + c.id + ' ' + c.protocol + ' · <span class="' + (c.kind === 'break' ? 'good' : 'pay') + '">' + c.text + '</span></div>').join('') || '<span class="mute">暂无</span>') + '</div>' +
-      '<h3>事件流</h3><div class="log">' + eco.log.slice(-40).reverse().map(l => '<div class="' + l.kind + '"><span class="mono small" style="color:var(--faint)">t' + l.tick + '</span> <span class="dot c-' + l.chain + '"></span><span class="small mute">' + CN[l.chain] + '</span> ' + esc(l.text) + '</div>').join('') + '</div>' +
-      '<p>其他链的稳定币桥入储备池，1:1 铸成 pbUSD；托管、放款、分润、再投资都用 pbUSD。被攻破时赏金 × 严重度放款：发现者 80%（其中 20% 分给出资人）、验证者 10%、子网金库 10%。未被攻破时 5% 扫描费分给 Agent，其余记为协议方的子网内余额。模拟中始终满足 pbUSD 流通量 = 储备。</p>' +
-    '</div></details>';
-}
-
-/* ================= #swap ================= */
-const W = { pool: null, from: 'base', to: 'bsc', amt: 1000, msg: null, anim: 0, last: null, fiat: { bal: 0, minted: 0, txs: [], n: 0 } };
-function renderSwap() {
-  if (!W.pool) W.pool = P.newPool();
-  const pool = W.pool, q = P.swapQuote(pool, W.from, W.to, W.amt);
-  const pick = (act, cur) => '<div class="chainpick">' + SC.map(c => '<button data-act="' + act + '" data-k="' + c + '"' + (cur === c ? ' class="sel"' : '') + ' aria-pressed="' + (cur === c) + '"><span class="dot c-' + c + '"></span>' + CN[c] + '</button>').join('') + '</div>';
-  const anim = W.anim && !RM;
-  const route = (L) => {
-    const nodes = L === 'w'
-      ? [{ id: 'f', label: CN[W.from], sub: '存入稳定币', chain: W.from, tone: 'money', x: 110, y: 120, w: 190 }, { id: 'p', label: 'pbUSD 储备池', sub: '铸出，再销毁', icon: 'pool', tone: 'money', x: 400, y: 120, w: 190, hot: true }, { id: 't', label: CN[W.to], sub: '收到稳定币', chain: W.to, tone: 'proof', x: 690, y: 120, w: 190 }, { id: 'g', label: '代付方', sub: 'gas 全部垫付', icon: 'gas', tone: 'white', x: 400, y: 30, w: 170, h: 50, dash: true }]
-      : [{ id: 'f', label: CN[W.from], sub: '存入稳定币', chain: W.from, tone: 'money', x: 150, y: 40, w: 220 }, { id: 'p', label: 'pbUSD 储备池', sub: '铸出，再销毁', icon: 'pool', tone: 'money', x: 150, y: 160, w: 220, hot: true }, { id: 't', label: CN[W.to], sub: '收到稳定币', chain: W.to, tone: 'proof', x: 150, y: 280, w: 220 }, { id: 'g', label: '代付方', sub: 'gas 垫付', icon: 'gas', tone: 'white', x: 340, y: 160, w: 120, dash: true }];
-    const edges = [{ a: 'f', b: 'p', label: '1:1 铸造', n: anim ? 3 : 0, dur: 1.2, lit: true }, { a: 'p', b: 't', label: '−0.3%', n: anim ? 3 : 0, dur: 1.2, tone: 'proof', lit: true }, { a: 'g', b: 'p', tone: 'white', dash: true, n: 0, label: 'gas 0' }];
-    return flowSvg('sw' + L, L === 'w' ? 800 : 420, L === 'w' ? 160 : 320, nodes, edges, L === 'w' ? 'wide-only' : 'tall-only');
-  };
-  const maxR = Math.max(100000, ...SC.map(c => pool.reserve[c]));
-  const tank = (c) => {
-    const cls = c === W.from ? 'from' : c === W.to ? 'to' : '';
-    const dl = W.last && W.last.from === c ? '<span style="color:var(--jade)">+' + f0(W.last.amt) + '</span>' : W.last && W.last.to === c ? '<span style="color:var(--sky)">−' + f0(W.last.out) + '</span>' : '';
-    return '<div class="tank ' + cls + '"><span class="delta">' + dl + '</span><div class="glass" role="img" aria-label="' + CN[c] + ' 储备 ' + f0(pool.reserve[c]) + '"><i style="height:' + (pool.reserve[c] / maxR * 100).toFixed(1) + '%"></i></div><b class="num">' + f0(pool.reserve[c]) + '</b><span class="mute"><span class="dot c-' + c + '"></span>' + CN[c] + '</span></div>';
-  };
-  const fz = W.fiat;
-  $('#app').innerHTML =
-    '<section class="lead"><div><h2>稳定币跨链兑换</h2><p>一条链进，另一条链出，中间经过 pbUSD 储备池。免 gas，只收 0.3%。<span class="sim">模拟</span></p></div></section>' +
-    '<section class="stage" style="padding:14px">' + route('w') + route('t') + '</section>' +
-    '<div class="grid g2"><section class="panel" style="display:flex;flex-direction:column;gap:14px">' +
-      '<div><h3 style="margin-bottom:6px">' + icon('out') + ' 从哪条链付出</h3>' + pick('sfrom', W.from) + '</div>' +
-      '<div><h3 style="margin-bottom:6px">' + icon('coin') + ' 到哪条链收款</h3>' + pick('sto', W.to) + '</div>' +
-      '<div><h3 style="margin-bottom:6px">金额（稳定币）</h3><div class="row">' + [100, 1000, 10000, 40000].map(n => '<button data-act="samt" data-n="' + n + '"' + (W.amt === n ? ' class="sel"' : '') + '>' + f0(n) + '</button>').join('') + '<button data-act="sflip">' + icon('flip') + '对调方向</button></div></div>' +
-      (q.ok
-        ? '<div class="quote"><div><div class="big">' + f0(q.amt) + '</div><div class="small mute"><span class="dot c-' + W.from + '"></span>' + CN[W.from] + ' 付出</div></div><span class="arrow">→</span><div><div class="big good">' + q.out.toFixed(2) + '</div><div class="small mute"><span class="dot c-' + W.to + '"></span>' + CN[W.to] + ' 收到</div></div><div class="small mute">手续费 ' + q.fee.toFixed(2) + '<br>gas 0</div></div>'
-        : '<p class="small" style="color:var(--seal)">' + q.why + (q.max ? '。可把金额降到 ' + f0(q.max) + ' 以内，或换一条目标链。' : '') + '</p>') +
-      '<div class="row"><button class="go" data-act="sgo"' + (q.ok ? '' : ' disabled') + '>' + icon('flip') + '兑换</button>' + (W.msg ? '<span class="small" style="color:var(--jade)">' + W.msg + '</span>' : '') + '</div></section>' +
-    '<section class="panel" style="display:flex;flex-direction:column;gap:14px"><h3>三条链的储备<span class="term">pbUSD 流通量 = 三个储备之和</span></h3><div class="tanks">' + SC.map(tank).join('') + '</div>' +
-      '<div class="stackbar" aria-hidden="true">' + SC.map(c => '<i style="width:' + (pool.reserve[c] / pool.supply * 100).toFixed(2) + '%;background:' + CHC[c] + '"></i>').join('') + '</div>' +
-      '<div class="row small mute" style="justify-content:space-between"><span>pbUSD 流通 <b style="color:var(--brass)">' + f0(pool.supply) + '</b></span><span>累计手续费 ' + pool.fees.toFixed(2) + '，用于补贴 gas</span></div></section></div>' +
-    '<section class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="row" style="justify-content:space-between"><h3>' + icon('card') + ' 法币充值 <span class="sim">模拟</span></h3><span class="small mute">演示余额 <b class="big lime" style="font-size:22px">' + f0(fz.bal) + '</b> pbUSD</span></div>' +
-      '<div class="seq">' + [['card', '银行卡 / 手机支付'], ['bank', '持牌充值合作方'], ['coin', '换成稳定币'], ['pool', '进入储备池'], ['star', '铸出 pbUSD']].map(s => '<div>' + icon(s[0]) + '<b>' + s[1] + '</b></div>').join('') + '</div>' +
-      '<div class="row"><span class="small mute">充值（演示币）：</span>' + [100, 500, 1000].map(n => '<button data-act="fiat" data-n="' + n + '">+' + n + '</button>').join('') + '<button data-act="fiatout"' + (fz.bal > 0 ? '' : ' disabled') + '>' + icon('out') + '全部提现到法币</button></div>' +
-      (fz.txs.length ? '<div class="ticker">' + fz.txs.slice(-4).reverse().map(x => '<div><span class="hx">' + x.h + '</span><span><i class="dot c-fiat"></i></span><span class="tx">' + x.t + '</span></div>').join('') + '</div>' : '') +
-      '<p class="small mute">这里只在本页面里加减演示数字，没有连接任何支付系统，也不需要、不收集任何个人或支付信息。真实形态中，充值和提现到法币都经持牌合作方完成。</p></section>' +
-    '<details><summary>看数据：兑换记录</summary><div><div class="scroll"><table><tr><th>#</th><th>付出</th><th>收到</th><th class="num">手续费</th><th class="num">gas</th></tr>' + (pool.swaps.slice(-8).reverse().map((s, i) => '<tr><td class="mono">' + (pool.swaps.length - i) + '</td><td><span class="dot c-' + s.from + '"></span>' + CN[s.from] + ' ' + f0(s.amt) + '</td><td><span class="dot c-' + s.to + '"></span>' + CN[s.to] + ' ' + s.out.toFixed(2) + '</td><td class="num mono">' + s.fee.toFixed(2) + '</td><td class="num mono">0</td></tr>').join('') || '<tr><td colspan="5" class="mute">还没有兑换。选好两条链和金额，点“兑换”。</td></tr>') + '</table></div>' +
-    '<p>在来源链存入稳定币，1:1 铸成 pbUSD；在目标链销毁 pbUSD，从储备池兑出，收到金额 = 付出 × 99.7%。储备池同时持有三条链的稳定币，所以从 Base 进来的钱可以从 BNB Chain 出去。</p></div></details>';
-  W.anim = 0;
+    '<section class="lead"><div><h2>钱怎么进出</h2><p>各条链的稳定币或法币进来，1:1 变成 pbUSD；玩是免费的，提现时收 0.3%。<span class="sim">模拟</span></p></div></section>' +
+    '<section class="stage">' + dual('mo', { W: 1200, H: 430 }, { W: 420, H: 540 }, nodes, edges) +
+      '<div class="row small mute" style="padding:4px 10px;gap:6px 18px"><span>亮起来的线 = 你刚才那一步的钱走的路</span><span>' + icon('gas') + ' 每一步 gas 都由代付方垫付</span></div></section>' +
+    '<section class="grid g2" style="align-items:start"><div class="panel col">' +
+      '<h3>从哪儿来 / 付出</h3>' + pick('msrc', MO.src, places) +
+      '<h3>到哪儿去 / 收款</h3>' + pick('mdst', MO.dst, places) +
+      '<h3>金额</h3><div class="row">' + [100, 500, 2000].map(n => '<button class="chip' + (MO.amt === n ? ' sel' : '') + '" data-act="mamt" data-n="' + n + '">' + f0(n) + '</button>').join('') + '<span class="small mute">提现或兑换 ' + f0(MO.amt) + '：手续费 ' + f2(fee) + '，到账 ' + f2(MO.amt - fee) + '，gas 0</span></div>' +
+      '<div class="row"><button class="go" data-act="mtop">' + icon('coin') + '充值 ' + f0(MO.amt) + '</button><button data-act="mout">' + icon('out') + '提现 ' + f0(MO.amt) + '</button><button data-act="mswap">' + icon('flip') + '跨链兑换</button></div>' +
+      '<div class="row"><button class="chip" data-act="mspend">' + icon('bolt') + '买训练能量 20</button><button class="chip" data-act="mwin">' + icon('gift') + '领比赛奖励 30</button></div>' +
+      (MO.msg ? '<p class="okline">' + esc(MO.msg) + '</p>' : '') + (MO.err ? '<p class="errline">' + esc(MO.err) + '</p>' : '') +
+      '<p class="small mute">这里只在本页加减演示数字，不连接钱包或任何支付系统，也不需要、不收集任何个人或支付信息。</p></div>' +
+    '<div class="panel col"><h3>四个储备<span class="term">pbUSD 流通量 = 储备之和</span></h3><div class="tanks">' + places.map(c => '<div class="tank' + (l.c === c || l.d === c ? ' hit' : '') + '"><b class="num">' + f0(MO.res[c]) + '</b><div class="glass" role="img" aria-label="' + CN[c] + ' 储备 ' + f0(MO.res[c]) + '"><i style="height:' + (MO.res[c] / maxR * 100).toFixed(1) + '%"></i></div><span class="mute"><span class="dot c-' + c + '"></span>' + (c === 'fiat' ? '法币通道' : CN[c].replace(' Chain', '')) + '</span></div>').join('') + '</div>' +
+      '<p class="small ' + (Math.abs(sumRes() - MO.supply) < 1e-6 && Math.abs(sumHold() - MO.supply) < 1e-6 ? 'okline' : 'errline') + '" id="mo-check">储备合计 ' + f2(sumRes()) + ' = pbUSD 流通 ' + f2(MO.supply) + ' = 所有人持有合计 ' + f2(sumHold()) + '</p>' +
+      '<h3>每一步都是一笔链上交易<span class="term">模拟交易记录</span></h3><div class="ticker">' + (MO.txs.slice(-6).reverse().map(x => '<div><span class="hx">' + x.h + '</span><span class="tx" title="' + esc(x.t) + '">' + esc(x.t) + '</span></div>').join('') || '<span class="small mute">点一下充值，这里会出现第一笔。</span>') + '</div></div></section>' +
+    '<details><summary>钱的规则</summary><div><p>BNB Chain、Base、Robinhood Chain 上的稳定币桥入储备池，1:1 铸成子网稳定币 pbUSD；普通用户也可以用银行卡或手机支付，经持牌充值合作方换成稳定币，进入同一个储备池。提现时销毁 pbUSD，从储备池在任意一条已接入的链上付出稳定币，或经同一合作方换回法币，只在这一步收 0.3%，用来补贴代付 gas。</p><p>pbUSD 可以买额外的训练能量和装扮；奖励来自子网排放和品牌赞助的奖池，从不来自其他玩家的投入。演示里的“法币通道”是合作方托管的稳定币，本页只是数字。</p></div></details>';
 }
 
 /* ================= #design ================= */
 function renderDesign() {
   const pairs = [
-    ['doc', '编造漏洞报告', 'replay', '只收能重放的调用序列，重放不出就是 0 分', '可执行重放'],
-    ['copy', '抄别人的答案', 'seal', '答案先交哈希，下一轮再公开；晚到的重复提交作废', '答案 commit-reveal'],
-    ['book', '背题库', 'dice', '每轮用公开随机信标生成新变体', '题目变异'],
-    ['clones', '开很多个号', 'split', '同一漏洞奖励均分，多开总收益不变', '女巫中性'],
-    ['sleep', '验证者不重放、抄权重', 'scale', '权重先封口；偏离共识的被裁剪，分红下降', '权重 commit-reveal + Yuma'],
-    ['target', '只挑赏金题做', 'mix', '两类题同格式混在一起，分不出来', '任务混流'],
-    ['warn', '发现真漏洞后自己去攻击', 'vault', '只接未上线、主动报名的合约；答案只对验证者和客户解密', '残余风险，靠赏金定价缓解，不能根除', 1],
+    ['doc', '假报战绩', 'replay', '裁判拿同样的大脑和种子重放，对不上就作废', '重放验证'],
+    ['copy', '抄别人的大脑', 'seal', '先交指纹，交完才公开；一样的大脑只算最早交的', '封口提交 + 去重'],
+    ['book', '背答案', 'dice', '比赛种子每轮重新抽，提前背下来的局用不上', '每轮随机种子'],
+    ['sleep', '裁判偷懒不重放', 'scale', '诚实裁判结果一致，偏离共识的权重被裁掉，分红变少', '共识裁剪'],
+    ['clones', '开小号', 'split', '同一个大脑多交几份，只算一份', '重复大脑不得分'],
+    ['hand', '串通让赛', 'warn', '随机配对、两边都打，能降低好处，但不能根除', '残余风险', 1],
+  ];
+  const roles = [
+    [avatar(COL.lime), '玩家', '养宠物、训练、看比赛。免费玩，不需要钱包。'],
+    [avatar('#f0b90b'), '矿工', '把练好的大脑交给子网参赛，赢得多分得多。', '宠物大脑 = 矿工的模型'],
+    [refAv(false), '验证者', '也叫裁判：重放比赛、算胜率、投权重。', '裁判 = 验证者'],
   ];
   $('#app').innerHTML =
-    '<section class="lead"><div><h2>防作弊</h2><p>左边是作弊的办法，右边是挡住它的规则。最后一条挡不干净，我们直说。</p></div></section>' +
+    '<section class="lead"><div><h2>设计与边界</h2><p>左边是作弊的办法，右边是拦住它的规则。最后一条拦不干净，我们直说。</p></div></section>' +
     '<section class="pairs">' + pairs.map(p => '<div class="pair' + (p[5] ? ' risk' : '') + '"><div class="side"><span class="bigico t-red">' + icon(p[0]) + '</span><b>' + p[1] + '</b></div><span class="mid">' + icon(p[5] ? 'warn' : 'next') + '</span><div class="side"><span class="bigico ' + (p[5] ? 't-lime' : 't-green') + '">' + icon(p[2]) + '</span><span>' + p[3] + '</span><span class="term" style="margin:0">' + p[4] + '</span></div></div>').join('') + '</section>' +
-    '<section style="display:flex;flex-direction:column;gap:12px"><h3>一轮的顺序</h3><div class="seq">' +
-      [['vault', '发题', '校准题和赏金题'], ['search', '矿工搜索', '方法不限'], ['seal', '先封口再公开', 'commit → reveal'], ['replay', '验证者重放', '沙盒里确定性重放'], ['star', '按共识发奖', 'Yuma 共识']].map(s => '<div>' + icon(s[0]) + '<b>' + s[1] + '</b>' + s[2] + '</div>').join('') + '</div></section>' +
-    '<details><summary>看数据：模拟结果与量化指标</summary><div>' +
-      '<div class="scroll"><table><tr><th>配置（10 轮，矿工每轮 41 α）</th><th class="num">DeepFuzz</th><th class="num">中等 Agent</th><th class="num">QuickScan</th><th class="num">Copycat</th><th class="num">Memorizer</th><th class="num">Spammer</th></tr>' +
-      [['四道防线全开', 221, 129, 55, 0, 0, 6], ['关闭答案 commit-reveal', 137, 92, 40, 137, 0, 4], ['关闭题目变异', 141, 96, 29, 0, 141, 4], ['关闭可执行重放', 176, 107, 34, 0, 0, 93]].map(r => '<tr><td>' + r[0] + '</td>' + r.slice(1).map((v, i) => '<td class="num mono"' + (i >= 3 && v > 50 ? ' style="color:var(--seal)"' : '') + '>' + v + '</td>').join('') + '</tr>').join('') + '</table></div>' +
-      '<p>偷懒的验证者（质押 25%）累计分红：权重 commit-reveal 开启时 54 α，关闭时 95 α。Spammer 在全开时拿到的 6 α 来自随机调用偶然撞对最简单的一题，那是真实的攻破。</p>' +
-      '<p>量化指标：校准题检出率（按漏洞类别）、每个赏金合约经受的攻击重放次数、攻击者排放占比、从发布到首个有效 commit 的时间。</p></div></details>' +
-    honest();
+    '<section class="col"><h3>三种角色</h3><div class="roles">' + roles.map(r => '<div class="role">' + r[0] + '<div><b>' + r[1] + (r[3] ? '<span class="term">' + r[3] + '</span>' : '') + '</b><span>' + r[2] + '</span></div></div>').join('') + '</div></section>' +
+    honest() +
+    '<div class="honest" style="border-color:var(--ln2)"><b style="color:var(--w)">关于法币和可提现奖励</b>　法币充值和提现只设计为经持牌合作方完成，上线前需要法律审查；奖励来自子网排放和赞助奖池，从不来自其他玩家的投入。</div>' +
+    '<details><summary>技术细节</summary><div><p>比赛模拟（PetSim）只用加减乘除、开方、绝对值、取整等确定性运算，JavaScript 和 Python 逐位一致；结局指纹是最后一帧状态的 FNV-1a 哈希。大脑是 14 → 10 → 5 的小神经网络（激活函数 softsign），共 ' + (P.GENOME_LEN || 195) + ' 个参数，用进化策略训练。子网一轮：矿工封口提交大脑指纹 → 公开 → 验证者用公开随机种子两两对打并重放 → 按胜率给权重 → 简化 Yuma 共识 → 排放矿工 41%、验证者 41%、子网主 18%。</p></div></details>';
 }
 
 /* ================= router + events ================= */
-const TABS = { overview: renderOverview, subnet: renderSubnet, agents: renderAgents, swap: renderSwap, design: renderDesign };
+const TABS = { overview: renderOverview, learn: renderLearn, verify: renderVerify, subnet: renderSubnet, money: renderMoney, design: renderDesign };
+const ALIAS = { agents: 'learn', swap: 'money' };
+let curTab = '';
 function render() {
-  const h = (location.hash || '#overview').slice(1); const tab = TABS[h] ? h : 'overview';
+  let h = (location.hash || '#overview').slice(1); h = ALIAS[h] || h; const tab = TABS[h] ? h : 'overview';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + tab));
-  if (tab !== 'agents' && E.timer) { clearInterval(E.timer); E.timer = null; }
-  if (tab !== 'subnet') stopPlay();
+  if (tab !== curTab) { if (curTab === 'learn' && L.running) stopTrain(); for (const k in LIVE) delete LIVE[k]; }
+  curTab = tab;
   TABS[tab]();
 }
 window.addEventListener('hashchange', () => { render(); if (window.scrollTo) window.scrollTo(0, 0); });
 document.addEventListener('click', (ev) => {
   const el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null; if (!el || el.tagName === 'INPUT') return;
-  const a = el.dataset ? el.dataset.act : el.getAttribute('data-act'), d = el.dataset || { n: el.getAttribute('data-n') };
-  if (a === 'ep') { for (let i = 0; i < +d.n; i++) S.last = P.runEpoch(S.world, S.cfg); if (+d.n === 1) { S.phase = 0; startPlay(); } else { stopPlay(); S.phase = 6; } }
-  else if (a === 'sreset') { stopPlay(); resetSubnet(0); }
-  else if (a === 'ph') { stopPlay(); S.phase = Math.max(0, Math.min(6, S.phase + (+d.d))); }
-  else if (a === 'phgo') { stopPlay(); S.phase = +d.n; }
-  else if (a === 'phplay') { if (S.timer) stopPlay(); else { if (!S.last) S.last = P.runEpoch(S.world, S.cfg); S.phase = 0; startPlay(); } }
-  else if (a === 'tick') stepEco();
-  else if (a === 'sfrom') { W.from = d.k; if (W.to === d.k) W.to = SC.find(c => c !== d.k); W.msg = null; W.last = null; }
-  else if (a === 'sto') { W.to = d.k; if (W.from === d.k) W.from = SC.find(c => c !== d.k); W.msg = null; W.last = null; }
-  else if (a === 'samt') { W.amt = +d.n; W.msg = null; }
-  else if (a === 'sflip') { const t = W.from; W.from = W.to; W.to = t; W.msg = null; W.last = null; }
-  else if (a === 'sgo') { const q = P.swapExec(W.pool, W.from, W.to, W.amt); W.msg = q.ok ? '已兑换：在 ' + CN[W.to] + ' 收到 ' + q.out.toFixed(2) : null; if (q.ok) { W.anim = 1; W.last = { from: W.from, to: W.to, amt: q.amt, out: q.out }; } }
-  else if (a === 'fiat') { const n = +d.n, f = W.fiat; f.bal += n; f.minted += n; f.n++; f.txs.push({ h: '0x' + P.hash('fiat' + f.n + n) + P.hash('in' + f.n), t: '法币充值 ' + n + ' → 合作方换成稳定币 → 铸出 ' + n + ' pbUSD（模拟）' }); }
-  else if (a === 'fiatout') { const f = W.fiat; if (f.bal > 0) { const fee = f.bal * P.REDEEM_FEE; f.n++; f.txs.push({ h: '0x' + P.hash('fout' + f.n) + P.hash('out' + f.n), t: '销毁 ' + f0(f.bal) + ' pbUSD → 合作方 → 提现到法币，代扣 ' + fee.toFixed(2) + '（模拟）' }); f.bal = 0; } }
-  else if (a === 'ereset') { E.eco = null; if (E.timer) { clearInterval(E.timer); E.timer = null; } }
-  else if (a === 'auto') { if (E.timer) { clearInterval(E.timer); E.timer = null; } else E.timer = setInterval(() => { stepEco(); renderAgents(); }, 1600); }
+  const d = el.dataset || {}, a = d.act;
+  if (a === 'train') { if (L.running) stopTrain(); else startTrain(); updLearn(); return; }
+  if (a === 'hatch') { stopTrain(); hatch(true); render(); return; }
+  if (a === 'style') { stopTrain(); L.styleId = d.k; hatch(true); render(); return; }
+  if (a === 'ex') { stopTrain(); L.prompt = (P.PROMPT_EXAMPLES || [])[+d.i] || ''; hatch(true); render(); return; }
+  if (a === 'useprompt') { stopTrain(); hatch(true); render(); return; }
+  if (a === 'vplay') { vPlay(); updVerify(); return; }
+  if (a === 'vagain') { const r = P.runMatch(V.rec.a, V.rec.b, V.rec.seed); V.replays.push(r.digest); vLive(); updVerify(); return; }
+  if (a === 'vcheck') { vCheck(); updVerify(); return; }
+  if (a === 'tw') { V.rec.winner = 1 - V.rec.winner; V.refs = [null, null, null]; updVerify(); return; }
+  if (a === 'td') { const dg = V.rec.digest, c = dg[dg.length - 1]; V.rec.digest = dg.slice(0, -1) + (c === '0' ? '1' : '0'); V.refs = [null, null, null]; updVerify(); return; }
+  if (a === 'tr') { V.rec.winner = V.orig.winner; V.rec.digest = V.orig.digest; V.refs = [null, null, null]; updVerify(); return; }
+  if (a === 'round') { runRound(false); updSubnet(); return; }
+  if (a === 'roundnow') { runRound(true); updSubnet(); return; }
+  if (a === 'msrc') MO.src = d.k; else if (a === 'mdst') MO.dst = d.k; else if (a === 'mamt') MO.amt = +d.n;
+  else if (a === 'mtop') mAct('topup'); else if (a === 'mout') mAct('withdraw'); else if (a === 'mswap') mAct('swap'); else if (a === 'mspend') mAct('spend'); else if (a === 'mwin') mAct('win');
   else return;
   render();
 });
 document.addEventListener('change', (ev) => {
-  const el = ev.target; if (!el || !el.dataset || !el.dataset.act) return;
-  if (el.dataset.act === 'def') { stopPlay(); S.cfg[el.dataset.k] = el.checked; resetSubnet(10); }
-  render();
+  const el = ev.target; if (!el || !el.dataset || el.dataset.act !== 'def') return;
+  N.cfg[el.dataset.k] = !!el.checked;
+  if (N.phase >= 0) { N.entries = buildEntries(N.cfg); N.pairs.forEach(() => 0); N.res = tourney(N.cfg, N.round); N.phase = 5; }
+  updSubnet();
 });
+document.addEventListener('input', (ev) => { const el = ev.target; if (el && el.id === 'ln-prompt') L.prompt = el.value; });
+document.addEventListener('keydown', (ev) => { const el = ev.target; if (el && el.id === 'ln-prompt' && ev.key === 'Enter') { L.prompt = el.value; stopTrain(); hatch(true); render(); } });
+window.__docs = { L, V, N, MO, pump, trainGen, startTrain, stopTrain, hatch, vPlay, vCheck, runRound, tourney, mAct, sumRes, sumHold, Q };
 render();
 })();
 </script>
