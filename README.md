@@ -4,7 +4,9 @@
 
 Proof of Intelligence: AI Ideathon 参赛项目 · 赛道一（构建子网）+ 赛道二重点方向（游戏化 Mining 指南）
 
-- 在线演示：见提交表单中的链接（`dist/index.html` 是单文件，可直接双击打开）
+- 游戏（给所有人玩）：https://prove-or-break.vercel.app/
+- 机制说明与模拟（给评委和工程师）：https://prove-or-break.vercel.app/docs/
+- 两个页面都是单文件，可离线打开：`dist/index.html`、`dist/docs/index.html`
 - 运行测试：`node test/engine.test.js`　构建：`node build.js`
 
 ---
@@ -140,9 +142,10 @@ flowchart LR
 | 路径 | 内容 |
 | --- | --- |
 | `src/engine.js` | 参考实现：4 类漏洞任务及变体、确定性重放与评分、搜索型矿工 Agent、commit-reveal、简化 Yuma 共识、跨链赏金经济 |
-| `src/index.html` | 演示页：闯关、子网模拟、Agent 经济、机制总览 |
+| `src/index.html` | 游戏《破壁小矿工》：点一点闯关，每一关都是引擎里的一道真实任务 |
+| `src/docs.html` | 机制说明站：项目概览、子网模拟、Agent 经济、机制总览 |
 | `test/engine.test.js` | 测试：解的正确性、变体隔离、安全合约不可破、四种攻击在防线开关下的收益、资金守恒 |
-| `dist/index.html` | 构建后的单文件 |
+| `dist/` | 构建后的两个单文件页面 |
 
 **演示的边界。** 合约是 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、托管合约和结算是模拟的；哈希用 FNV 代替 keccak256；Yuma 共识是简化版（质押加权中位数裁剪，没有 bonds）；尚未在 Bittensor 测试网上注册子网。搜索、重放、评分、共识裁剪和资金分配是真实计算。
 
