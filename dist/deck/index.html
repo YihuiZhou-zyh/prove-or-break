@@ -391,18 +391,18 @@ svg text { font-family: var(--sans); }
   <ol class="road">
     <li class="now"><b>游戏演示</b><span class="cost">0</span><span>3D 游戏 + 机制说明站，纯静态，已上线</span></li>
     <li class="now"><b>机制验证</b><span class="cost">0</span><span>本机跑完全部模拟和测试</span></li>
-    <li><b>子网联调</b><span class="cost">0</span><span>本地 Subtensor 链注册子网，跑矿工和验证者</span></li>
+    <li class="now"><b>子网联调</b><span class="cost">0</span><span>已在本地 Subtensor 链跑通：1 验证者 + 3 矿工，链上提交权重，激励 58.6% / 32.9% / 8.6% 按搜索算力排序。<a href="https://github.com/YihuiZhou-zyh/prove-or-break/blob/main/subnet/LOCALNET_RUN.md">运行记录</a></span></li>
     <li><b>公开测试</b><span class="cost">0</span><span>Bittensor 测试网 + Base Sepolia / BNB 测试网</span></li>
     <li class="tao"><b>主网上线</b><span class="cost">TAO</span><span>锁定注册费，靠赏金收入、孵化或比赛奖金</span></li>
   </ol>
   <div class="next">
     <div>玩具合约换成 Foundry/anvil 分叉上的真实字节码</div>
-    <div>测试网注册子网，跑通校准流</div>
+    <div>测试网冷却结束后注册子网（代码与命令已备好）</div>
     <div>Base 上部署托管合约，接一条通用消息桥</div>
     <div>开放 Agent 金库</div>
     <div>接入持牌法币充值伙伴</div>
   </div>
-  <p class="small honest">演示的边界：合约是 JavaScript 写的玩具状态机，不是真实 EVM；链上账本、跨链桥、法币充值、pbUSD、储备池、免 gas 代付、托管和结算是模拟的；尚未接入任何法币充值伙伴，尚未在 Bittensor 测试网注册子网。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。</p>
+  <p class="small honest">演示的边界：合约是 JavaScript 写的玩具状态机，不是真实 EVM；链上账本、跨链桥、法币充值、pbUSD、储备池、免 gas 代付、托管和结算是模拟的；尚未接入任何法币充值伙伴。真实的子网代码（Python，Bittensor SDK）已在本地 Subtensor 链上运行并提交权重，但权重的承诺-揭示未在本地链上启用，测试网尚未部署。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。</p>
 </section>
 
 <!-- 8 links -->

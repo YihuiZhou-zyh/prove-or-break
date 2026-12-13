@@ -363,13 +363,13 @@ function renderOverview() {
       '<h3>零资金部署</h3>' + tbl(['阶段', '需要的资金', '做法'], [
         ['演示页', '0', '纯静态单文件，没有后端和数据库，可放在免费静态托管上，或直接离线打开'],
         ['机制验证', '0', '<span class="mono">node test/engine.test.js</span> 在本机跑完全部模拟，不连任何链'],
-        ['子网联调', '0', '本地 Subtensor 链（localnet）注册子网、跑矿工和验证者'],
+        ['子网联调（已完成）', '0', '已在本地 Subtensor 链（localnet）上建子网，注册 1 个验证者和 3 个矿工，验证者多次在链上提交权重；链上激励 58.6% / 32.9% / 8.6%，按矿工搜索算力排序。<a href="https://github.com/YihuiZhou-zyh/prove-or-break/blob/main/subnet/LOCALNET_RUN.md">运行记录</a>'],
         ['公开测试', '0', 'Bittensor 测试网 + Base Sepolia / BNB 测试网部署托管合约，测试币向社区或水龙头申请'],
         ['主网上线', '需要 TAO', '主网注册子网要锁定 TAO，金额随网络浮动；不是 MVP 的前提']]) +
     '</div></details>' +
     honest();
 }
-const honest = () => '<div class="honest"><b>演示的边界</b>　合约是用 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、pbUSD 稳定币、储备池、免 gas 代付、法币充值和结算都是模拟的；哈希用 FNV 代替 keccak256；Yuma 共识是简化版（质押加权中位数裁剪，没有 bonds）；尚未在 Bittensor 测试网上注册子网。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。本项目没有真实接入任何链、支付系统、用户或资金。</div>';
+const honest = () => '<div class="honest"><b>演示的边界</b>　合约是用 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、pbUSD 稳定币、储备池、免 gas 代付、法币充值和结算都是模拟的；哈希用 FNV 代替 keccak256；Yuma 共识是简化版（质押加权中位数裁剪，没有 bonds）；真实的子网代码（Python，Bittensor SDK，在仓库 subnet/ 目录）已在本地 Subtensor 链上运行并提交权重，但权重的承诺-揭示未在本地链上启用，测试网尚未部署；本页的模拟与那套代码用同一套重放规则（约 3000 条随机序列交叉核对一致）。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。本项目没有真实接入任何链、支付系统、用户或资金。</div>';
 
 /* ================= #subnet ================= */
 const S = { world: null, cfg: { exec: true, cr: true, mutate: true, wcr: true }, last: null, phase: 6, timer: null };
