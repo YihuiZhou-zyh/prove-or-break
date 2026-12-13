@@ -10,6 +10,8 @@ for (const [src, out] of [['src/index.html', 'dist/index.html'], ['src/docs.html
   console.log('built ' + out);
 }
 
+// demo deck: a plain static page
+if (fs.existsSync(path.join(__dirname, 'src/deck.html'))) { fs.mkdirSync(path.join(__dirname, 'dist/deck'), { recursive: true }); fs.copyFileSync(path.join(__dirname, 'src/deck.html'), path.join(__dirname, 'dist/deck/index.html')); console.log('built dist/deck/index.html'); }
 // 3D arena game: copy as-is (ES modules, served over http) plus the engine
 const copyDir = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { const a = path.join(from, e.name), b = path.join(to, e.name); if (e.isDirectory()) copyDir(a, b); else fs.copyFileSync(a, b); } };
 if (fs.existsSync(path.join(__dirname, 'src/arena/index.html'))) {

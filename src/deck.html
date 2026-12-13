@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prove-or-Break 破壁 路演</title>
+<style>
+:root { color-scheme: dark; --bg: #050404; --panel: #161616; --line: #262626; --text: #f2f2f2; --mute: #bababa; --lime: #e9f4a4; --blue: #4257f5; --red: #d15168; --green: #5ba87e;
+  --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+* { box-sizing: border-box; } html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 20px/1.6 var(--font); }
+main { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; }
+section { min-height: 100%; scroll-snap-align: start; padding: 6vh 7vw; display: flex; flex-direction: column; justify-content: center; gap: 22px; border-bottom: 1px solid var(--line); }
+h1 { font-size: clamp(44px, 8vw, 104px); line-height: 1.05; margin: 0; } h2 { font-size: clamp(30px, 4.4vw, 56px); margin: 0; line-height: 1.15; text-wrap: balance; }
+p { margin: 0; max-width: 34em; } .mute { color: var(--mute); } .lime { color: var(--lime); } .num { font: 14px var(--mono); color: var(--mute); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; } .card { background: var(--panel); border: 1px solid var(--line); padding: 16px 18px; } .card b { display: block; color: var(--lime); margin-bottom: 4px; }
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; } .flow div { flex: 1 1 150px; background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; font-size: 17px; } .flow div b { display: block; } .flow i { align-self: center; font-style: normal; color: var(--lime); }
+a { color: var(--lime); } .links { display: flex; flex-wrap: wrap; gap: 12px; } .links a { border: 1px solid var(--lime); padding: 8px 16px; text-decoration: none; }
+a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+table { border-collapse: collapse; width: 100%; font-size: 17px; } td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; } th { color: var(--mute); font-weight: 500; font-size: 14px; }
+</style>
+</head>
+<body>
+<main id="deck">
+<section><span class="num">01 / 06</span><h1>Prove-or-Break<br>破壁</h1><p style="font-size:26px">只认可执行证据的智能合约攻防子网，加一个把新人和别的链上的资金带进 Bittensor 的游戏。</p><p class="mute">Proof of Intelligence: AI Ideathon · 团队 YihuiZhou-zyh</p>
+<div class="links"><a href="../">玩游戏</a><a href="../docs/">机制演示</a><a href="../docs/#swap">跨链兑换</a><a href="https://github.com/YihuiZhou-zyh/prove-or-break">GitHub</a></div></section>
+<section><span class="num">02 / 06 痛点与解决方案</span><h2>审计交付的是一份没法验证的 PDF。我们交付一段能重放的攻击。</h2>
+<div class="grid"><div class="card"><b>协议方</b>审计贵、慢、结论自己验证不了；AI 工具误报多。</div><div class="card"><b>Bittensor</b>新人看不懂挖矿；人和钱都在 BNB Chain、Base 这些热门链上。</div><div class="card"><b>我们的商品</b>漏洞证明：一串调用，任何人重放一遍就知道真假。存活证明：扛住了多少次攻击。</div><div class="card"><b>我们的入口</b>一个点一点就会玩的游戏，玩的就是矿工的真实任务。</div></div></section>
+<section><span class="num">03 / 06 机制闭环</span><h2>出题、破解、重放、分钱，全程没有主观打分。</h2>
+<div class="flow"><div><b>任务来源</b>校准题：随机信标往安全合约注入已知漏洞。赏金题：协议方桥入稳定币。</div><i>→</i><div><b>Miner Agent</b>搜索调用序列，先 commit 后 reveal。</div><i>→</i><div><b>Validator</b>沙盒里确定性重放。得分 = 严重度 × 效率。</div><i>→</i><div><b>奖励</b>排放按 Yuma 共识分配（41 / 41 / 18），赏金用 pbUSD 放款。</div><i>→</i><div><b>客户</b>拿到漏洞证明或存活证明。</div></div>
+<p class="mute">资金侧：其他链的稳定币桥入储备池，1:1 铸成 pbUSD；赢家可兑成任意链的稳定币。全程免 gas，只在兑出时代扣 0.3%。</p></section>
+<section><span class="num">04 / 06 防作弊</span><h2>关掉任意一道防线，对应的攻击者立刻赚到钱。我们把它做成了可以亲手试的模拟。</h2>
+<table><tr><th>作弊手段</th><th>识别与惩罚</th><th>模拟结果（10 轮，矿工排放）</th></tr>
+<tr><td>抄别人的答案</td><td>答案先 commit 后 reveal，哈希绑定热键；同一漏洞奖励均分</td><td>防线开：0 α。关：137 α，与最强矿工持平</td></tr>
+<tr><td>背题库</td><td>校准题每轮由随机信标变异生成</td><td>防线开：0 α。关：141 α</td></tr>
+<tr><td>编造漏洞报告</td><td>不收报告，只收能重放的调用序列</td><td>防线开：6 α（偶然撞对）。关：93 α</td></tr>
+<tr><td>验证者不重放、抄权重</td><td>权重 commit-reveal，偏离共识被裁剪</td><td>分红从 95 α 降到 54 α</td></tr></table>
+<p><a href="../docs/#subnet">打开模拟，亲手关一道防线</a></p></section>
+<section><span class="num">05 / 06 角色与评估标准</span><h2>执行者找漏洞，验证者只做重放。</h2>
+<div class="grid"><div class="card"><b>Miner</b>输入合约和不变量，输出至多 32 步的调用序列。方法不限：LLM、模糊测试、符号执行。</div><div class="card"><b>Validator</b>按随机信标出题，沙盒重放，提交权重。结果确定，偷懒必然偏离共识。</div><div class="card"><b>指标一</b>校准题检出率，按漏洞类别统计。</div><div class="card"><b>指标二</b>每份赏金合约经受的攻击重放次数。</div><div class="card"><b>指标三</b>攻击者拿走的排放占比。模拟中全开防线约 1%。</div></div></section>
+<section><span class="num">06 / 06 商业模式与落地</span><h2>协议方付赏金，玩家带资金进来，Agent 自己干活。</h2>
+<div class="grid"><div class="card"><b>谁买单</b>上线前的协议（赏金）、已上线协议（订阅）、钱包和上币审核方（查询存活证明）。</div><div class="card"><b>收入</b>赏金的 10% 进子网金库，10% 给验证者；跨链兑出 0.3%。</div><div class="card"><b>第一步</b>把玩具合约换成 Foundry 分叉上的真实字节码，测试网注册子网。</div><div class="card"><b>第二步</b>Base 上部署桥和储备合约，上线 pbUSD 和免 gas 代付。</div><div class="card"><b>第三步</b>开放 Agent 金库、技能和口令市场。</div></div>
+<p class="mute">演示的边界：合约是玩具状态机，跨链桥、pbUSD、储备池、免 gas 代付和结算都是模拟，尚未在测试网注册子网。搜索、重放、评分、共识和分账是真实计算，带自动化测试。</p></section>
+</main>
+<script>
+(function () { const m = document.getElementById('deck'); document.addEventListener('keydown', function (e) { const d = (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') ? 1 : (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') ? -1 : 0; if (!d) return; e.preventDefault(); m.scrollBy({ top: d * m.clientHeight, behavior: 'smooth' }); }); })();
+</script>
+</body>
+</html>
