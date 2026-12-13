@@ -1,15 +1,15 @@
 /* 破壁 Breaker — HUD. No external assets: system CJK stacks only. */
 .bk-root {
-  --ink: #07060f;
-  --indigo: #141233;
-  --veil: rgba(8, 7, 20, 0.72);
-  --vermilion: #e8432a;
-  --vermilion-deep: #9e2414;
-  --jade: #46d6a4;
-  --jade-deep: #1d7a5e;
-  --brass: #d8ad5c;
-  --bone: #ece6d8;
-  --dim: rgba(236, 230, 216, 0.58);
+  --ink: #050404;
+  --indigo: #161616;
+  --veil: rgba(5, 4, 4, 0.78);
+  --vermilion: #d15168;
+  --vermilion-deep: #8a2f40;
+  --jade: #5ba87e;
+  --jade-deep: #2f6b4c;
+  --brass: #e9f4a4;
+  --bone: #f2f2f2;
+  --dim: rgba(242, 242, 242, 0.6);
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
   --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --pad: clamp(14px, 2.4vw, 32px);

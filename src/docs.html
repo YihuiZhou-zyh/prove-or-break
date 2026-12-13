@@ -14,10 +14,10 @@
 */
 :root {
   color-scheme: dark;
-  --ink: #0f1b2d; --ink2: #0a1422; --slab: #15243a; --slab2: #1c2e48; --rule: #2a3d5a; --rule2: #3a5276;
-  --paper: #ece7dc; --mute: #94a1b6; --faint: #66758e;
-  --seal: #d8402b; --seal-soft: rgba(216,64,43,.14); --jade: #55b896; --jade-soft: rgba(85,184,150,.13); --brass: #d9a441; --sky: #7fa8e0;
-  --display: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
+  --ink: #111111; --ink2: #050404; --slab: #161616; --slab2: #1f1f1f; --rule: #262626; --rule2: #3a3a3a;
+  --paper: #f2f2f2; --mute: #bababa; --faint: #7d7d7d;
+  --seal: #d15168; --seal-soft: rgba(209,81,104,.14); --jade: #5ba87e; --jade-soft: rgba(91,168,126,.13); --brass: #e9f4a4; --sky: #7f8df8;
+  --display: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
 }
@@ -65,8 +65,8 @@ main { padding: 24px 20px 64px; max-width: 1240px; margin: 0 auto; display: flex
 pre { margin: 0; font: 12.5px/1.6 var(--mono); background: var(--ink2); color: #cfd8e6; border: 1px solid var(--rule); border-left: 3px solid var(--rule2); border-radius: 3px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
 button { font: inherit; color: var(--paper); background: var(--slab2); border: 1px solid var(--rule2); border-radius: 3px; padding: 7px 13px; cursor: pointer; }
 button:hover { border-color: var(--mute); }
-button.primary { background: var(--seal); border-color: var(--seal); color: #fff6f1; font-weight: 600; }
-button.primary:hover { background: #e4513b; }
+button.primary { background: var(--seal); border-color: var(--seal); color: #fff; font-weight: 600; }
+button.primary:hover { background: #dd6379; }
 button.ghost { background: transparent; }
 button.sel { background: var(--paper); color: var(--ink); border-color: var(--paper); font-weight: 600; }
 a > button { pointer-events: none; }
@@ -83,7 +83,7 @@ a:has(> button) { text-decoration: none; }
 .hero p { margin-top: 16px; color: var(--mute); max-width: 36em; }
 .hero .facts { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--mute); }
 .hero .facts b { color: var(--paper); font-weight: 600; }
-.cta { display: inline-block; padding: 11px 22px; background: var(--seal); color: #fff6f1; font: 900 18px/1.2 var(--display); text-decoration: none; border-radius: 3px; box-shadow: inset 0 -3px 0 #9c3324; }
+.cta { display: inline-block; padding: 11px 22px; background: var(--seal); color: #fff; font: 900 18px/1.2 var(--display); text-decoration: none; border-radius: 3px; box-shadow: inset 0 -3px 0 #9c3324; }
 .cta:hover { background: #e4513b; }
 .hero .row a:not(.cta) { font-size: 14px; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -160,7 +160,7 @@ tr.atk td:first-child { box-shadow: inset 3px 0 0 var(--seal); }
     <a class="back" href="../">← 回到游戏</a>
   </div>
   <nav id="nav" aria-label="演示章节">
-    <a href="#overview"><b>一</b>项目概览</a><a href="#subnet"><b>二</b>子网机制模拟</a><a href="#agents"><b>三</b>Agent 自动经济</a><a href="#design"><b>四</b>机制一图看懂</a>
+    <a href="#overview"><b>一</b>项目概览</a><a href="#subnet"><b>二</b>子网机制模拟</a><a href="#agents"><b>三</b>Agent 自动经济</a><a href="#swap"><b>四</b>稳定币跨链兑换</a><a href="#design"><b>五</b>机制一图看懂</a>
   </nav>
 </header>
 <main id="app"></main>
@@ -204,7 +204,7 @@ function renderOverview() {
         ['主网上线', '需要 TAO', '主网注册子网要锁定 TAO，金额随网络浮动；靠赏金收入、孵化或比赛奖金解决，不是 MVP 的前提'],
       ]) + '</section>' +
     '<section class="sec"><div class="hd"><h2>这个站里有什么</h2></div><div class="pairs">' +
-      [['<a href="../">游戏（站点首页）</a>', '给新人的闯关：手动当矿工攻破合约、当验证者、放出自动 Agent'], ['<a href="#subnet">子网机制模拟</a>', '6 个矿工、3 个验证者，四层防线可逐个拆掉，看攻击者能赚多少'], ['<a href="#agents">Agent 自动经济</a>', '三条链上的资金如何桥入子网、被 Agent 赚走并留在 Bittensor、只把证明回传（模拟）'], ['<a href="#design">机制一图看懂</a>', '机制闭环、防作弊对照表、量化指标']].map(r => '<div class="pair"><span><b>' + r[0] + '</b></span><span class="a">' + r[1] + '</span></div>').join('') +
+      [['<a href="../">游戏（站点首页）</a>', '给新人的闯关：手动当矿工攻破合约、当验证者、放出自动 Agent'], ['<a href="#subnet">子网机制模拟</a>', '6 个矿工、3 个验证者，四层防线可逐个拆掉，看攻击者能赚多少'], ['<a href="#agents">Agent 自动经济</a>', '三条链上的资金如何桥入子网、被 Agent 赚走并留在 Bittensor、只把证明回传（模拟）'], ['<a href="#swap">稳定币跨链兑换</a>', '经 pbUSD 储备池把一条链的稳定币换到另一条链，免 gas，兑出代扣 0.3%（模拟）'], ['<a href="#design">机制一图看懂</a>', '机制闭环、防作弊对照表、量化指标']].map(r => '<div class="pair"><span><b>' + r[0] + '</b></span><span class="a">' + r[1] + '</span></div>').join('') +
     '</div><p class="small mute">源代码与测试：<a href="' + GH + '">' + GH + '</a></p>' +
     '<div class="honest"><b>演示的边界</b><br>合约是用 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、pbUSD 稳定币、储备池、免 gas 代付、托管合约和结算是模拟的；哈希用 FNV 代替 keccak256；Yuma 共识是简化版（质押加权中位数裁剪，没有 bonds）；尚未在 Bittensor 测试网上注册子网。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。本项目没有真实接入任何链、用户或资金。</div></section>';
 }
@@ -288,7 +288,24 @@ function renderDesign() {
 }
 
 /* ================= router + events ================= */
-const TABS = { overview: renderOverview, subnet: renderSubnet, agents: renderAgents, design: renderDesign };
+const W = { pool: null, from: 'base', to: 'bsc', amt: 1000, msg: null };
+const SC = ['bsc', 'base', 'hood'];
+function renderSwap() {
+  if (!W.pool) W.pool = P.newPool();
+  const pool = W.pool, q = P.swapQuote(pool, W.from, W.to, W.amt);
+  const pick = (act, cur) => '<div class="row">' + SC.map(c => '<button data-act="' + act + '" data-k="' + c + '"' + (cur === c ? ' class="primary"' : '') + '><span class="dot c-' + c + '"></span>' + CN[c] + '</button>').join('') + '</div>';
+  $('#app').innerHTML =
+    '<section class="sec" style="gap:18px"><div class="stack" style="gap:6px"><h2>稳定币跨链兑换</h2><p class="lede small">把一条链上的稳定币换成另一条链上的稳定币。路径只有两步：在来源链存入，1:1 铸成 pbUSD；在目标链销毁 pbUSD，从储备池兑出。全程免 gas，只在兑出时代扣 0.3%。<b style="color:var(--brass)">这是模拟储备池，不连接钱包，不涉及真实资金。</b></p></div>' +
+    '<div class="grid g2"><div class="stack" style="gap:14px"><div class="stack" style="gap:6px"><h3>从哪条链付出</h3>' + pick('sfrom', W.from) + '</div><div class="stack" style="gap:6px"><h3>到哪条链收款</h3>' + pick('sto', W.to) + '</div>' +
+    '<div class="stack" style="gap:6px"><h3>金额（稳定币）</h3><div class="row">' + [100, 1000, 10000, 40000].map(n => '<button data-act="samt" data-n="' + n + '"' + (W.amt === n ? ' class="primary"' : '') + '>' + f0(n) + '</button>').join('') + '<button data-act="sflip">⇄ 对调方向</button></div></div></div>' +
+    '<div class="stack" style="gap:12px"><h3>报价</h3>' + (q.ok
+      ? '<div class="figs"><div class="fig"><div class="v">' + f0(q.amt) + '</div><div class="l"><span class="dot c-' + W.from + '"></span>在 ' + CN[W.from] + ' 付出</div></div><div class="fig"><div class="v good">' + q.out.toFixed(2) + '</div><div class="l"><span class="dot c-' + W.to + '"></span>在 ' + CN[W.to] + ' 收到</div></div><div class="fig"><div class="v">' + q.fee.toFixed(2) + '</div><div class="l">代扣手续费 0.3%</div></div><div class="fig"><div class="v">0</div><div class="l">gas（由代付方垫付）</div></div></div>'
+      : '<p class="small" style="color:var(--seal)">' + q.why + (q.max ? '。可把金额降到 ' + f0(q.max) + ' 以内，或换一条目标链。' : '') + '</p>') +
+    '<div class="row"><button class="primary" data-act="sgo"' + (q.ok ? '' : ' disabled') + '>兑换</button>' + (W.msg ? '<span class="small" style="color:var(--jade)">' + W.msg + '</span>' : '') + '</div></div></div></section>' +
+    '<section class="sec"><div class="hd"><h3>储备池</h3><span class="small mute">pbUSD 流通量始终等于三条链的储备之和</span></div><div class="figs">' + SC.map(c => '<div class="fig"><div class="v">' + f0(pool.reserve[c]) + '</div><div class="l"><span class="dot c-' + c + '"></span>' + CN[c] + ' 储备</div></div>').join('') + '<div class="fig"><div class="v good">' + f0(pool.supply) + '</div><div class="l">pbUSD 流通量</div></div><div class="fig"><div class="v">' + pool.fees.toFixed(2) + '</div><div class="l">累计手续费，用于补贴 gas</div></div></div></section>' +
+    '<section class="sec"><div class="hd"><h3>兑换记录</h3></div><div class="scroll"><table><tr><th>#</th><th>付出</th><th>收到</th><th class="num">手续费</th><th class="num">gas</th></tr>' + (pool.swaps.slice(-8).reverse().map((s, i) => '<tr><td class="mono">' + (pool.swaps.length - i) + '</td><td><span class="dot c-' + s.from + '"></span>' + CN[s.from] + ' ' + f0(s.amt) + '</td><td><span class="dot c-' + s.to + '"></span>' + CN[s.to] + ' ' + s.out.toFixed(2) + '</td><td class="num mono">' + s.fee.toFixed(2) + '</td><td class="num mono">0</td></tr>').join('') || '<tr><td colspan="5" class="mute">还没有兑换。选好两条链和金额，点“兑换”。</td></tr>') + '</table></div></section>';
+}
+const TABS = { overview: renderOverview, subnet: renderSubnet, agents: renderAgents, swap: renderSwap, design: renderDesign };
 function render() {
   const h = (location.hash || '#overview').slice(1); const tab = TABS[h] ? h : 'overview';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + tab));
@@ -302,6 +319,11 @@ document.addEventListener('click', (ev) => {
   if (a === 'ep') { for (let i = 0; i < +d.n; i++) S.last = P.runEpoch(S.world, S.cfg); }
   else if (a === 'sreset') resetSubnet(0);
   else if (a === 'tick') P.econTick(E.eco);
+  else if (a === 'sfrom') { W.from = d.k; if (W.to === d.k) W.to = SC.find(c => c !== d.k); W.msg = null; }
+  else if (a === 'sto') { W.to = d.k; if (W.from === d.k) W.from = SC.find(c => c !== d.k); W.msg = null; }
+  else if (a === 'samt') { W.amt = +d.n; W.msg = null; }
+  else if (a === 'sflip') { const t = W.from; W.from = W.to; W.to = t; W.msg = null; }
+  else if (a === 'sgo') { const q = P.swapExec(W.pool, W.from, W.to, W.amt); W.msg = q.ok ? '已兑换：在 ' + CN[W.to] + ' 收到 ' + q.out.toFixed(2) : null; }
   else if (a === 'ereset') { E.eco = null; if (E.timer) { clearInterval(E.timer); E.timer = null; } }
   else if (a === 'auto') { if (E.timer) { clearInterval(E.timer); E.timer = null; } else E.timer = setInterval(() => { P.econTick(E.eco); renderAgents(); }, 1100); }
   else return;

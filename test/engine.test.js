@@ -67,4 +67,14 @@ assert(Object.values(eco.reserve).every(v => v >= -1e-9) && tvl.out > 0 && Objec
 assert(Math.abs(eco.redeemFees - (tvl.out + eco.pending) * P.REDEEM_FEE / (1 - P.REDEEM_FEE)) < 1e-6 && eco.gasless > 50, 'redeem fee accounting');
 console.log('gasless     : sponsored ops', eco.gasless, '| redeem fees collected', eco.redeemFees.toFixed(1));
 console.log('pbUSD       : supply', tvl.supply.toFixed(0), '| in', JSON.stringify(eco.inflow), '| out', JSON.stringify(Object.fromEntries(Object.entries(eco.outflow).map(([k, v]) => [k, Math.round(v)]))));
+// 10. cross-chain swap: pool stays fully backed, user receives amount minus 0.3%, cannot drain past reserves
+const pool = P.newPool(); const q1 = P.swapExec(pool, 'base', 'bsc', 1000);
+assert(q1.ok && Math.abs(q1.out - 997) < 1e-9 && q1.gas === 0);
+assert(pool.reserve.base === 51000 && Math.abs(pool.reserve.bsc - 49003) < 1e-9);
+assert(!P.swapExec(pool, 'base', 'bsc', 60000).ok && !P.swapExec(pool, 'base', 'base', 10).ok && !P.swapExec(pool, 'base', 'bsc', 0).ok);
+for (let i = 0; i < 200; i++) { const c = ['bsc', 'base', 'hood']; P.swapExec(pool, c[i % 3], c[(i * 7 + 1) % 3], 100 + (i * 37) % 9000); }
+const rs = Object.values(pool.reserve).reduce((a, b) => a + b, 0);
+assert(Math.abs(rs - pool.supply) < 1e-6 && Object.values(pool.reserve).every(v => v >= 0), 'swap pool backed');
+assert(Math.abs(pool.supply - 150000 - pool.fees) < 1e-6, 'pool grows only by fees');
+console.log('swap pool   : swaps', pool.swaps.length, '| reserves', JSON.stringify(Object.fromEntries(Object.entries(pool.reserve).map(([k, v]) => [k, Math.round(v)]))), '| fees', pool.fees.toFixed(1));
 console.log('ALL TESTS PASSED');

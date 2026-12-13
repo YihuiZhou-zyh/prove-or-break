@@ -8,20 +8,20 @@
 <style>
 :root {
   /* layout: one phone-width column, a sky-and-grass stage, chunky sticker buttons with hard shadows */
-  color-scheme: light;
-  --ink: #2b2350; --sky: #8fd6ff; --sky2: #dff5ff; --grass: #7ddc6c; --paper: #fffdf5;
-  --sun: #ffd23f; --coral: #ff6b5e; --mint: #37d39a; --grape: #7b5cff;
+  color-scheme: dark;
+  --ink: #f2f2f2; --paper: #111111; --line: #3a3a3a;
+  --sun: #e9f4a4; --coral: #d15168; --mint: #5ba87e; --grape: #4257f5;
   --font: "Yuanti SC", "YouYuan", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }
-body { font: 700 17px/1.45 var(--font); color: var(--ink); background: linear-gradient(var(--sky) 0%, var(--sky2) 62%, var(--grass) 62%, #5fc653 100%) fixed; overflow-x: hidden; }
+body { font: 700 17px/1.45 var(--font); color: var(--ink); background: #050404; overflow-x: hidden; }
 #app { max-width: 560px; margin: 0 auto; padding: 14px 14px 28px; min-height: 100%; display: flex; flex-direction: column; gap: 12px; }
 h1, h2, p { margin: 0; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline-offset: 3px; }
 .card { background: var(--paper); border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 16px; }
-.btn { border: 4px solid var(--ink); border-radius: 18px; background: #fff; box-shadow: 0 5px 0 var(--ink); padding: 10px 16px; transition: transform .06s, box-shadow .06s; }
+.btn { border: 4px solid var(--ink); border-radius: 18px; background: #1c1c1c; box-shadow: 0 5px 0 var(--ink); padding: 10px 16px; transition: transform .06s, box-shadow .06s; }
 .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .btn.go { background: var(--sun); font-size: 30px; font-weight: 900; padding: 16px 30px; border-radius: 26px; }
 .btn.small { font-size: 15px; padding: 7px 12px; }
@@ -29,21 +29,21 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
 /* home */
 .home { text-align: center; display: flex; flex-direction: column; gap: 16px; align-items: center; padding-top: 4vh; }
 .logo { font-size: 92px; line-height: 1; animation: bob 2.4s ease-in-out infinite; }
-.title { font-size: 46px; font-weight: 900; letter-spacing: .04em; text-shadow: 0 4px 0 #fff; }
+.title { font-size: 46px; font-weight: 900; letter-spacing: .04em;  }
 .how { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; font-size: 15px; }
-.how span { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 6px 10px; }
+.how span { background: #1c1c1c; border: 3px solid var(--ink); border-radius: 14px; padding: 6px 10px; }
 .dex { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
-.dex div { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 8px 4px; font-size: 13px; }
+.dex div { background: #1c1c1c; border: 3px solid var(--ink); border-radius: 16px; padding: 8px 4px; font-size: 13px; }
 .dex div b { display: block; font-size: 34px; line-height: 1.15; }
 .dex div.locked b { filter: grayscale(1); opacity: .35; }
-.grown { font-size: 14px; font-weight: 500; color: #1d4d2b; margin-top: auto; text-align: center; }
+.grown { font-size: 14px; font-weight: 500; color: #bababa; margin-top: auto; text-align: center; }
 .grown a { color: inherit; font-weight: 700; }
 
 /* play */
 .hud { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 18px; }
-.hud .pill { background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 3px 12px; white-space: nowrap; }
+.hud .pill { background: #1c1c1c; border: 3px solid var(--ink); border-radius: 99px; padding: 3px 12px; white-space: nowrap; }
 .hud .combo { background: var(--coral); color: #fff; }
-.timer { height: 16px; border: 3px solid var(--ink); border-radius: 99px; background: #fff; overflow: hidden; }
+.timer { height: 16px; border: 3px solid var(--ink); border-radius: 99px; background: #1c1c1c; overflow: hidden; }
 .timer i { display: block; height: 100%; width: 100%; background: var(--mint); transition: width .2s linear; }
 .timer.low i { background: var(--coral); }
 .story { font-weight: 500; font-size: 16px; }
@@ -57,14 +57,14 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
 .vs { font-size: 26px; }
 .fly { position: absolute; top: 28%; right: 18%; font-size: 26px; pointer-events: none; animation: fly .8s ease-in forwards; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.chips span { background: #eef4ff; border: 2px solid var(--ink); border-radius: 12px; padding: 2px 9px; font-size: 14px; }
-.msg { min-height: 52px; border-radius: 14px; padding: 8px 12px; text-align: center; font-size: 16px; display: flex; align-items: center; justify-content: center; background: #eef4ff; }
-.msg.ok { background: #d9fbe9; animation: pop .3s; } .msg.no { background: #ffe1dd; animation: shake .35s; }
+.chips span { background: #1c1c1c; border: 2px solid var(--ink); border-radius: 12px; padding: 2px 9px; font-size: 14px; }
+.msg { min-height: 52px; border-radius: 14px; padding: 8px 12px; text-align: center; font-size: 16px; display: flex; align-items: center; justify-content: center; background: #1c1c1c; }
+.msg.ok { background: rgba(91,168,126,.25); animation: pop .3s; } .msg.no { background: rgba(209,81,104,.28); animation: shake .35s; }
 .objs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .objs.two { grid-template-columns: repeat(2, 1fr); }
 .obj { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; font-size: 15px; line-height: 1.25; min-height: 96px; justify-content: center; }
 .obj b { font-size: 40px; line-height: 1.1; }
-.obj.red { background: #ffd9d4; } .obj.blue { background: #d6e6ff; }
+.obj.red { background: rgba(209,81,104,.2); } .obj.blue { background: rgba(66,87,245,.28); }
 .obj.next { background: var(--sun); animation: pulse .9s ease-in-out infinite; }
 .obj.next::after { content: "👆"; position: absolute; right: 6px; bottom: 2px; font-size: 28px; }
 .tools { display: flex; gap: 10px; justify-content: center; }
@@ -73,13 +73,16 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
 .pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .pick .btn { flex: 1 1 30%; font-size: 15px; padding: 8px 6px; }
 .pick .btn.on { background: var(--sun); }
-.quote { background: #eef4ff; border-left: 6px solid var(--grape); border-radius: 10px; padding: 8px 12px; font-weight: 500; font-size: 15px; }
+.quote { background: #1c1c1c; border-left: 6px solid var(--grape); border-radius: 10px; padding: 8px 12px; font-weight: 500; font-size: 15px; }
 .blog { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 500; max-height: 240px; overflow-y: auto; }
-.blog div { background: #fff; border-radius: 10px; padding: 5px 10px; } .blog .w { background: #d9fbe9; } .blog .x { background: #ffe1dd; }
+.blog div { background: #1c1c1c; border-radius: 10px; padding: 5px 10px; } .blog .w { background: rgba(91,168,126,.25); } .blog .x { background: rgba(209,81,104,.28); }
 .tiny { font-size: 13px; font-weight: 500; }
 
+/* on the lime highlight, text is black */
+.btn.go, .goal, .obj.next, .lb div.me, .pick .btn.on { color: #000; }
+
 /* overlays */
-.over { position: fixed; inset: 0; background: rgba(43, 35, 80, .55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 9; overflow-y: auto; }
+.over { position: fixed; inset: 0; background: rgba(0, 0, 0, .8); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 9; overflow-y: auto; }
 .over .card { width: 100%; max-width: 440px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; animation: pop .35s; }
 .boom { font-size: 80px; line-height: 1; animation: stamp .5s; }
 .big { font-size: 34px; font-weight: 900; }
@@ -88,8 +91,8 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
 .lb div { display: flex; justify-content: space-between; padding: 5px 10px; border-radius: 10px; }
 .lb div.me { background: var(--sun); border: 3px solid var(--ink); }
 .lb small { font-weight: 500; opacity: .7; }
-.know { background: #eef4ff; border-radius: 14px; padding: 10px 12px; font-size: 14px; font-weight: 500; text-align: left; }
-.know a { color: var(--grape); font-weight: 700; }
+.know { background: #1c1c1c; border-radius: 14px; padding: 10px 12px; font-size: 14px; font-weight: 500; text-align: left; }
+.know a { color: var(--sun); font-weight: 700; }
 
 @keyframes bob { 50% { transform: translateY(-8px); } }
 @keyframes bump { 40% { transform: scale(1.5); color: var(--coral); } }
@@ -536,6 +539,26 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
     return ev;
   }
 
+  /* Cross-chain stablecoin swap: deposit stablecoin on `from` (mint pbUSD), redeem pbUSD for stablecoin on `to` (burn).
+     Gasless; the only fee is REDEEM_FEE, taken in stablecoin on the way out. Invariant: supply === sum(reserve). */
+  function newPool() { return { reserve: { bsc: 50000, base: 50000, hood: 50000 }, supply: 150000, fees: 0, swaps: [] }; }
+  function swapQuote(pool, from, to, amt) {
+    amt = +amt;
+    if (!(amt > 0)) return { ok: false, why: '请选择金额' };
+    if (from === to) return { ok: false, why: '请选择两条不同的链' };
+    const fee = amt * REDEEM_FEE, out = amt - fee;
+    if (pool.reserve[to] < out) return { ok: false, why: '目标链储备不足，最多可兑出 ' + Math.floor(pool.reserve[to]), max: Math.floor(pool.reserve[to] / (1 - REDEEM_FEE)) };
+    return { ok: true, amt, fee, out, gas: 0 };
+  }
+  function swapExec(pool, from, to, amt) {
+    const q = swapQuote(pool, from, to, amt); if (!q.ok) return q;
+    pool.reserve[from] += q.amt; pool.supply += q.amt;      // mint pbUSD 1:1
+    pool.reserve[to] -= q.out; pool.supply -= q.out;        // burn pbUSD, pay out on the target chain
+    pool.fees += q.fee;                                     // fee stays in the pool as pbUSD held by the paymaster
+    pool.swaps.push({ from, to, amt: q.amt, out: q.out, fee: q.fee });
+    return q;
+  }
+
   function econTvl(eco) {
     const locked = eco.bounties.filter(b => ['escrowed', 'open', 'committed'].includes(b.status)).reduce((a, b) => a + b.amount, 0);
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -545,7 +568,7 @@ button:focus-visible, a:focus-visible { outline: 4px solid var(--grape); outline
     return { locked, vaults, wallets, held, total: sum(eco.inflow), out: sum(eco.outflow), reserve: sum(eco.reserve), supply: eco.supply };
   }
 
-  const api = { econTvl, rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, REDEEM_FEE, newEconomy, econTick };
+  const api = { econTvl, newPool, swapQuote, swapExec, rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, REDEEM_FEE, newEconomy, econTick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PoB = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>

@@ -429,6 +429,26 @@
     return ev;
   }
 
+  /* Cross-chain stablecoin swap: deposit stablecoin on `from` (mint pbUSD), redeem pbUSD for stablecoin on `to` (burn).
+     Gasless; the only fee is REDEEM_FEE, taken in stablecoin on the way out. Invariant: supply === sum(reserve). */
+  function newPool() { return { reserve: { bsc: 50000, base: 50000, hood: 50000 }, supply: 150000, fees: 0, swaps: [] }; }
+  function swapQuote(pool, from, to, amt) {
+    amt = +amt;
+    if (!(amt > 0)) return { ok: false, why: '请选择金额' };
+    if (from === to) return { ok: false, why: '请选择两条不同的链' };
+    const fee = amt * REDEEM_FEE, out = amt - fee;
+    if (pool.reserve[to] < out) return { ok: false, why: '目标链储备不足，最多可兑出 ' + Math.floor(pool.reserve[to]), max: Math.floor(pool.reserve[to] / (1 - REDEEM_FEE)) };
+    return { ok: true, amt, fee, out, gas: 0 };
+  }
+  function swapExec(pool, from, to, amt) {
+    const q = swapQuote(pool, from, to, amt); if (!q.ok) return q;
+    pool.reserve[from] += q.amt; pool.supply += q.amt;      // mint pbUSD 1:1
+    pool.reserve[to] -= q.out; pool.supply -= q.out;        // burn pbUSD, pay out on the target chain
+    pool.fees += q.fee;                                     // fee stays in the pool as pbUSD held by the paymaster
+    pool.swaps.push({ from, to, amt: q.amt, out: q.out, fee: q.fee });
+    return q;
+  }
+
   function econTvl(eco) {
     const locked = eco.bounties.filter(b => ['escrowed', 'open', 'committed'].includes(b.status)).reduce((a, b) => a + b.amount, 0);
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -438,6 +458,6 @@
     return { locked, vaults, wallets, held, total: sum(eco.inflow), out: sum(eco.outflow), reserve: sum(eco.reserve), supply: eco.supply };
   }
 
-  const api = { econTvl, rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, REDEEM_FEE, newEconomy, econTick };
+  const api = { econTvl, newPool, swapQuote, swapExec, rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, REDEEM_FEE, newEconomy, econTick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PoB = api;
 })(typeof window !== 'undefined' ? window : globalThis);
