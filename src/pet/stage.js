@@ -74,7 +74,7 @@ export function buildStage(scene, R, opts) {
   });
   const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 48), new THREE.MeshBasicMaterial({ map: groundTex }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -6; scene.add(ground);
-  const coneTex = canvasTex(4, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  const coneTex = canvasTex(4, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.3)'); gr.addColorStop(0.75, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.2, R + 1.5, 28, 48, 1, true),
     new THREE.MeshBasicMaterial({ color: 0xf2f2f2, alphaMap: coneTex, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
   cone.position.y = 14; scene.add(cone);
@@ -118,10 +118,10 @@ export function buildStage(scene, R, opts) {
 
   // ---- floating lanterns ----
   const NL = opts.lowCrowd ? 18 : 36;
-  const lanternGeo = new THREE.SphereGeometry(0.32, 10, 8); lanternGeo.scale(1, 1.3, 1);
+  const lanternGeo = new THREE.SphereGeometry(0.2, 10, 8); lanternGeo.scale(1, 1.3, 1);
   const lanterns = new THREE.InstancedMesh(lanternGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: true }), NL);
   const lan = [];
-  const lcols = [new THREE.Color(0xe9f4a4).multiplyScalar(1.4), new THREE.Color(0xf2f2f2).multiplyScalar(1.2), new THREE.Color(0x8f9cff).multiplyScalar(1.3)];
+  const lcols = [new THREE.Color(0xe9f4a4).multiplyScalar(0.8), new THREE.Color(0xf2f2f2).multiplyScalar(0.6), new THREE.Color(0x8f9cff).multiplyScalar(0.8)];
   for (let i = 0; i < NL; i++) {
     const a = Math.random() * Math.PI * 2, r = R + 14 + Math.random() * 14;
     lan.push({ a, r, y: 9 + Math.random() * 10, ph: Math.random() * 6.28, sp: 0.02 + Math.random() * 0.03 });

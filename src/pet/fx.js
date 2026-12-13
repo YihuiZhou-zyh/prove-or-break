@@ -52,6 +52,7 @@ export function createFX(scene, camera) {
   pools.dust.mesh.renderOrder = 3; pools.glow.mesh.renderOrder = 4; pools.star.mesh.renderOrder = 5; pools.streak.mesh.renderOrder = 4;
   const C = (hex) => new THREE.Color(hex);
   const DUST = C(0xcfcfc6), WHITE = C(0xffffff), LIME = C(0xe9f4a4), BLUE = C(0x8f9cff), RED = C(0xff8fa3), GREEN = C(0x96e6b8);
+  const STREAK = C(0x6f7460);
   const CONF = [LIME, WHITE, BLUE, RED, GREEN, C(0x4257f5)];
   const tmpC = new THREE.Color();
   const dummy = new THREE.Object3D();
@@ -87,7 +88,7 @@ export function createFX(scene, camera) {
       // screen-space angle of the motion so the billboard lines up with it
       vtmp.set(dx, 0, dz).applyQuaternion(qInv);
       const ang = Math.atan2(vtmp.y, vtmp.x);
-      for (let i = 0; i < 2; i++) pools.streak.spawn(x - dx * 0.8 + (Math.random() - 0.5) * 1.2, y + (Math.random() - 0.3) * 1.4, z - dz * 0.8 + (Math.random() - 0.5) * 1.2, -dx * 6, 0, -dz * 6, 0.25, 1.6, WHITE, { rot: ang, aspect: 5, drag: 4 });
+      pools.streak.spawn(x - dx * 1.3 + (Math.random() - 0.5) * 1.4, y + (Math.random() - 0.3) * 1.2, z - dz * 1.3 + (Math.random() - 0.5) * 1.4, -dx * 4, 0, -dz * 4, 0.22, 0.32, STREAK, { rot: ang, aspect: 5, drag: 4 });
     },
     confetti(x, y, z, n) {
       n = Math.round(n * budget);
