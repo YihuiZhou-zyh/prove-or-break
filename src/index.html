@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prove-or-Break 破壁</title>
+<meta name="claude:search" content="Prove-or-Break 破壁 is a playable demo of a Bittensor subnet design for smart-contract security. You break toy contracts by hand to learn mining, act as a validator, then run a subnet simulation with attackers and defenses you can switch off, and watch autonomous agents earn cross-chain bounties. Dark interface with code panels, tables and an event log; a gamified mining guide and mechanism simulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: sticky header with tabs, each tab is a two-column working surface that stacks on phones */
+  color-scheme: dark;
+  --bg: #11151d; --panel: #19202e; --panel2: #202a3c; --line: #2d3850;
+  --text: #e7eaf1; --mute: #93a0b8; --accent: #f2b035; --good: #3ecf9a; --bad: #ff7272; --info: #6ea8ff;
+  --display: "Chakra Petch", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --body: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--body); }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h2 { font-size: 20px; } h3 { font-size: 15px; color: var(--mute); font-weight: 500; letter-spacing: .04em; }
+p { margin: 0; }
+header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 20px 0; }
+.top { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; justify-content: space-between; }
+.brand { font: 700 22px var(--display); } .brand b { color: var(--accent); }
+.tagline { color: var(--mute); font-size: 13px; }
+.xp { font: 13px var(--mono); color: var(--mute); } .xp b { color: var(--accent); }
+nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
+nav a { padding: 8px 14px; color: var(--mute); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; font-family: var(--display); }
+nav a.on { color: var(--text); border-color: var(--accent); }
+main { padding: 20px; max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.grid { display: grid; gap: 16px; } .g2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .gside { grid-template-columns: 230px minmax(0, 1fr); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 860px) { .g2, .gside, .g3 { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mute { color: var(--mute); } .small { font-size: 13px; } .mono { font-family: var(--mono); } .num { font-variant-numeric: tabular-nums; text-align: right; }
+pre { margin: 0; font: 12.5px/1.55 var(--mono); background: #0c1017; border: 1px solid var(--line); border-radius: 6px; padding: 12px; overflow-x: auto; white-space: pre; }
+button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--mute); } button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: #1a1405; border-color: var(--accent); font-weight: 600; }
+button.act { font: 12.5px var(--mono); text-align: left; }
+.lv { text-align: left; display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.lv.on { border-color: var(--accent); } .lv .n { font: 12px var(--mono); color: var(--mute); } .lv .s { color: var(--accent); font-size: 12px; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); color: var(--mute); white-space: nowrap; }
+.pill.good { color: var(--good); border-color: var(--good); } .pill.bad { color: var(--bad); border-color: var(--bad); } .pill.warn { color: var(--accent); border-color: var(--accent); } .pill.info { color: var(--info); border-color: var(--info); }
+.seq { display: flex; flex-direction: column; gap: 4px; min-height: 40px; }
+.step { display: flex; gap: 8px; align-items: baseline; font: 12.5px var(--mono); padding: 5px 8px; border-radius: 5px; background: #0c1017; border-left: 3px solid var(--line); }
+.step.ok { border-color: var(--good); } .step.rv { border-color: var(--bad); color: var(--mute); } .step .note { color: var(--mute); font-family: var(--body); margin-left: auto; text-align: right; }
+.verdict { padding: 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); display: flex; flex-direction: column; gap: 6px; }
+.verdict.good { border-color: var(--good); } .verdict.bad { border-color: var(--bad); }
+.lesson { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; } th { text-align: left; color: var(--mute); font-weight: 500; font-size: 12px; } th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; } tr:last-child td { border-bottom: 0; }
+.scroll { overflow-x: auto; }
+.bar { height: 8px; border-radius: 4px; background: var(--good); min-width: 2px; } .bar.atk { background: var(--bad); } .barwrap { width: 120px; background: #0c1017; border-radius: 4px; }
+.toggle { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; } .toggle input { margin-top: 4px; accent-color: var(--accent); } .toggle.off { border-color: var(--bad); }
+.tile { background: var(--panel2); border-radius: 6px; padding: 10px 12px; flex: 1 1 130px; } .tile b { display: block; font: 700 20px var(--display); font-variant-numeric: tabular-nums; }
+.flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; } .node { flex: 1 1 130px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; } .node b { display: block; font-family: var(--display); } .arrow { align-self: center; color: var(--accent); font-family: var(--mono); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; } .c-bsc { background: #f0b90b; } .c-base { background: #4c8dff; } .c-hood { background: #b9e34a; } .c-subnet { background: var(--good); } .c-bridge { background: #c58bff; }
+.log { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 13px; } .log div { padding: 3px 0; border-bottom: 1px dashed var(--line); } .log .pay { color: var(--good); } .log .new { color: var(--accent); } .log .up { color: var(--info); }
+.note { font-size: 12.5px; color: var(--mute); border-top: 1px solid var(--line); padding-top: 10px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><span class="brand">Prove-or-<b>Break</b> 破壁</span> <span class="tagline">Bittensor 智能合约攻防子网 · 可玩的挖矿指南</span></div>
+    <div class="xp" id="xp"></div>
+  </div>
+  <nav id="nav">
+    <a href="#play">① 闯关学挖矿</a><a href="#subnet">② 子网机制模拟</a><a href="#agents">③ Agent 自动经济</a><a href="#design">④ 机制一图看懂</a>
+  </nav>
+</header>
+<main id="app"></main>
+<script src="engine.js"></script>
+<script>
+(function () {
+'use strict';
+const P = window.PoB, $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const f0 = (x) => Math.round(x).toLocaleString('en-US'), f2 = (x) => x.toFixed(2);
+
+/* ================= Tab 1: play ================= */
+const LV = [
+  { type: 'break', key: 'access', concept: 'Miner 在做什么',
+    story: '协议方把这份合约和一条不变量发到子网。你是矿工：找出一串调用，让不变量被打破。',
+    hint: '三个改 owner 的函数里，有一个忘了写权限检查。',
+    lesson: '你刚才交的那串调用，就是 Miner 的输出。这个子网不收“漏洞报告”，只收能重放的调用序列：验证者在沙盒里照着执行一遍，不变量破了才算数。' },
+  { type: 'break', key: 'reentry', concept: '评分 = 严重度 × 效率',
+    story: '金库里有其他用户的 100 ETH，你有 10 ETH。让金库欠用户的钱比它实际有的多。',
+    hint: '先存钱，再设置收款回调，最后取款。存 1 ETH 和存 10 ETH 的破坏力不一样。',
+    lesson: '同样是打破不变量，卷走 90 ETH 比卷走 9 ETH 得分高，步数越少得分越高。分数是连续的，所以矿工之间能排出名次，排放才能按贡献分。' },
+  { type: 'break', key: 'inflate', concept: 'Commit-Reveal 防抄袭', cr: true,
+    story: '内存池里有一笔受害者的 deposit(1000)。在它上链之前做点手脚，让受害者几乎拿不到份额。',
+    hint: '先用 1 个代币成为唯一股东，再把金库资产抬高，然后让受害者的交易上链。',
+    lesson: '答案一旦公开，谁都能复制。所以矿工先交哈希（commit），下一轮再公开答案（reveal）。抄袭者看到答案时已经晚了一轮，重复提交作废。' },
+  { type: 'break', key: 'oracle', concept: '稀缺的智能拿更多',
+    story: '借贷协议直接读 AMM 现货价当预言机。你只有 100 TKN，但可以用闪电贷。闪电贷必须在同一笔交易内归还。',
+    hint: '六步：借闪电贷 → 砸进被读价的池子 → 抵押 → 借款 → 卖回 → 还闪电贷。',
+    lesson: '这题要六步且顺序不能错，小算力的搜索 Agent 找不到。能解的人少，同一漏洞的奖励由发现者均分，所以难题对强矿工更值钱。' },
+  { type: 'validate', concept: 'Validator 与 vtrust',
+    story: '现在换你当验证者。三个矿工对同一份合约提交了答案，你要给出判定。可以逐条重放，也可以偷懒。' },
+  { type: 'agent', concept: '把手艺交给 Agent',
+    story: '手动挖矿只是入门。真正的矿工是一个自动搜索的 Agent：拿到任务，在沙盒里试成千上万种调用组合，找到就提交。' },
+];
+const G = { lv: 0, seq: [], res: null, stars: {}, xp: 0, commit: false, hint: false, val: { seen: {}, pick: {}, done: null }, agent: null };
+try { const s = JSON.parse(localStorage.getItem('pob-progress') || 'null'); if (s) { G.stars = s.stars || {}; G.xp = s.xp || 0; } } catch (e) {}
+const save = () => { try { localStorage.setItem('pob-progress', JSON.stringify({ stars: G.stars, xp: G.xp })); } catch (e) {} };
+const RANKS = [[0, '见习矿工'], [150, '漏洞猎手'], [300, '资深矿工'], [420, '验证者'], [520, 'Agent 操盘手']];
+function award(i, stars, xp) { if ((G.stars[i] || 0) < stars) { G.xp += xp - (G.stars['x' + i] || 0); G.stars[i] = stars; G.stars['x' + i] = xp; save(); } }
+function task(i) { return P.makeTask(LV[i].key, 0); }
+const VT = P.makeTask('reentry', 1);
+const SUBS = [
+  { name: 'DeepFuzz', claim: '重入 emergencyExit，可取走 90 ETH', seq: P.SOLUTIONS.reentry[1] },
+  { name: 'Memorizer', claim: '经典重入 withdraw，可取走 90 ETH', seq: P.SOLUTIONS.reentry[0] },
+  { name: 'Spammer', claim: '【严重】金库可被任意清空，建议立即暂停合约', seq: ['withdraw', 'emergencyExit', 'deposit:1'] },
+];
+function traceHtml(t, r) {
+  const lab = Object.fromEntries(t.actions.map(a => [a.id, a.label]));
+  return '<div class="seq">' + r.trace.map((s, i) => '<div class="step ' + (s.ok ? 'ok' : 'rv') + '"><span>' + (i + 1) + '. ' + esc(lab[s.a] || s.a) + '</span><span class="note">' + esc(s.note) + '</span></div>').join('') + '</div>';
+}
+function renderPlay() {
+  const L = LV[G.lv];
+  const side = '<div class="panel"><h3>关卡</h3>' + LV.map((l, i) => '<button class="lv' + (i === G.lv ? ' on' : '') + '" data-act="lv" data-i="' + i + '"><span class="n">第 ' + (i + 1) + ' 关</span><span>' + l.concept + '</span><span class="s">' + ('★'.repeat(G.stars[i] || 0) || '<span class="mute">未通关</span>') + '</span></button>').join('') +
+    '<p class="small mute">前四关手动当矿工，第五关当验证者，第六关放出自动 Agent。</p></div>';
+  let body = '';
+  if (L.type === 'break') {
+    const t = task(G.lv); const lab = Object.fromEntries(t.actions.map(a => [a.id, a.label]));
+    let out = '';
+    if (G.res) {
+      const r = G.res; let score = r.score, extra = '';
+      if (L.cr && r.broken && !G.commit) { score = r.score / 2; extra = '<p><span class="pill bad">被抄袭</span> 你直接公开了答案，Copycat 在同一轮复制提交，奖励被分走一半。勾选“先 commit 再 reveal”重试。</p>'; }
+      if (L.cr && r.broken && G.commit) extra = '<p><span class="pill good">commit 0x' + P.commitHash(G.seq, 'you', 'salt') + '</span> 本轮只上链哈希，下一轮 reveal。Copycat 抄不到。</p>';
+      out = '<div class="verdict ' + (r.broken ? 'good' : 'bad') + '"><b>' + (r.broken ? '验证者重放通过：不变量被打破' : (r.rolledBack ? '整笔交易回滚' : '验证者重放完毕：不变量仍然成立')) + '</b><p>' + esc(r.detail) + '</p>' +
+        (r.broken ? '<p class="mono small">严重度 ' + f2(r.severity) + ' × 效率 ' + f2(0.6 + 0.4 * Math.min(1, t.minLen / G.seq.length)) + (score !== r.score ? ' ÷ 2' : '') + ' = 得分 ' + f2(score) + '</p>' : '<p class="small mute">得分 0。没有可执行的证据就没有奖励，再试一次。</p>') + extra + '</div>' +
+        traceHtml(t, r) + (r.broken ? '<div class="lesson"><b>你学到了：' + L.concept + '</b><p class="small">' + L.lesson + '</p></div>' : '');
+    }
+    body = '<div class="panel"><div class="row"><h2>第 ' + (G.lv + 1) + ' 关 · ' + t.title + '</h2><span class="pill warn">' + t.tag + '</span></div><p>' + L.story + '</p>' +
+      '<div class="grid g2"><div class="grid" style="align-content:start"><h3>任务合约</h3><pre>' + esc(t.source) + '</pre><p><span class="pill info">不变量</span> ' + t.invariant + '</p></div>' +
+      '<div class="grid" style="align-content:start"><h3>可用调用（点击加入序列）</h3><div class="row">' + t.actions.map(a => '<button class="act" data-act="add" data-id="' + a.id + '">' + esc(a.label) + '</button>').join('') + '</div>' +
+      '<h3>你的调用序列</h3><div class="seq">' + (G.seq.length ? G.seq.map((a, i) => '<div class="step"><span>' + (i + 1) + '. ' + esc(lab[a]) + '</span><button class="note" data-act="del" data-i="' + i + '" style="padding:0 8px">移除</button></div>').join('') : '<span class="mute small">还没有调用。从上面选。</span>') + '</div>' +
+      (L.cr ? '<label class="row small"><input type="checkbox" id="cr-box" data-act="cr"' + (G.commit ? ' checked' : '') + '> 先 commit 哈希，下一轮再 reveal</label>' : '') +
+      '<div class="row"><button class="primary" data-act="submit">提交给验证者重放</button><button data-act="clear">清空</button><button data-act="hint">提示</button></div>' +
+      (G.hint ? '<p class="small mute">提示：' + L.hint + '</p>' : '') + '</div></div>' + out + '</div>';
+  } else if (L.type === 'validate') {
+    const V = G.val; const truth = SUBS.map(s => P.replay(VT, s.seq).broken);
+    let res = '';
+    if (V.done) {
+      const right = SUBS.filter((s, i) => V.pick[i] === truth[i]).length; const vt = right / 3;
+      res = '<div class="verdict ' + (right === 3 ? 'good' : 'bad') + '"><b>你的 vtrust：' + f2(vt) + '</b><p>' + (right === 3 ? '你的判定和其他诚实验证者完全一致，拿到全额分红。' : '你有 ' + (3 - right) + ' 条判定偏离共识。Yuma 共识会把偏离的权重裁掉，你的分红按 vtrust 等比例缩水。') + (V.done === 'lazy' ? ' 你没有重放就全部放行了。' : '') + '</p></div>' +
+        '<div class="lesson"><b>你学到了：Validator 与 vtrust</b><p class="small">重放是确定性的，所以诚实验证者的打分一模一样。谁不重放、乱打分，就会偏离多数质押支持的共识，分红下降。Memorizer 的答案看着很像真的，只有重放才知道它对这份合约无效。</p></div>';
+    }
+    body = '<div class="panel"><h2>第 5 关 · 当一回验证者</h2><p>' + L.story + '</p><div class="grid g2"><div class="grid" style="align-content:start"><h3>任务合约</h3><pre>' + esc(VT.source) + '</pre><p><span class="pill info">不变量</span> ' + VT.invariant + '</p></div><div class="grid" style="align-content:start">' +
+      SUBS.map((s, i) => '<div class="verdict"><div class="row"><b>' + s.name + '</b><span class="small mute">声称：' + s.claim + '</span></div>' +
+        (V.seen[i] ? traceHtml(VT, P.replay(VT, s.seq)) + '<p class="small">' + esc(P.replay(VT, s.seq).detail) + '</p>' : '<p class="small mute mono">' + s.seq.length + ' 步调用，尚未重放</p>') +
+        '<div class="row"><button data-act="vsee" data-i="' + i + '">沙盒重放</button><button data-act="vpick" data-i="' + i + '" data-v="1"' + (V.pick[i] === true ? ' class="primary"' : '') + '>判有效</button><button data-act="vpick" data-i="' + i + '" data-v="0"' + (V.pick[i] === false ? ' class="primary"' : '') + '>判无效</button></div></div>').join('') +
+      '<div class="row"><button class="primary" data-act="vsubmit">提交权重</button><button data-act="vlazy">偷懒：不重放，全部判有效</button></div></div></div>' + res + '</div>';
+  } else {
+    const A = G.agent;
+    body = '<div class="panel"><h2>第 6 关 · 放出你的 Agent</h2><p>' + L.story + '</p><div class="row"><span class="mute">选择搜索预算：</span>' +
+      [[40, '小 · 40 次调用'], [400, '中 · 400 次'], [20000, '大 · 20000 次']].map(b => '<button data-act="agent" data-b="' + b[0] + '"' + (A && A.budget === b[0] ? ' class="primary"' : '') + '>' + b[1] + '</button>').join('') + '</div>' +
+      (A ? '<div class="scroll"><table><tr><th>任务（随机变异后的新合约）</th><th>结果</th><th class="num">尝试调用数</th><th class="num">算力成本</th><th class="num">得分</th></tr>' +
+        A.rows.map(r => '<tr><td>' + r.t.title + ' <span class="mute mono small">' + r.t.id + '</span></td><td>' + (r.seq ? '<span class="pill good">攻破</span> <span class="mono small">' + esc(r.seq.join(' → ')) + '</span>' : '<span class="pill">未找到</span>') + '</td><td class="num mono">' + f0(r.nodes) + '</td><td class="num mono">' + f2(r.nodes * P.NODE_PRICE) + ' USDC</td><td class="num mono">' + f2(r.score) + '</td></tr>').join('') + '</table></div>' +
+        '<div class="lesson"><b>你学到了：算力、智能和收益</b><p class="small">预算越大能解的题越难，成本也越高。这里的 Agent 是真的在搜索，每一行结果都由验证者同款重放函数核验。换成更聪明的 LLM 或符号执行引擎，同样的预算能解更多题，这就是矿工之间竞争的东西。</p></div>' +
+        '<div class="row"><a href="#subnet"><button>去看整个子网怎么分钱 →</button></a><a href="#agents"><button>去看 Agent 自己接跨链赏金 →</button></a></div>'
+        : '<p class="mute small">选一个预算，Agent 会在四份新合约上实际跑一遍搜索。</p>') + '</div>';
+  }
+  $('#app').innerHTML = '<div class="grid gside">' + side + body + '</div>';
+}
+
+/* ================= Tab 2: subnet ================= */
+const S = { world: null, cfg: { exec: true, cr: true, mutate: true, wcr: true }, last: null };
+const DEF = [
+  ['exec', '可执行重放', '只认沙盒里能重放的调用序列，不读文字报告', 'Spammer'],
+  ['cr', '答案 Commit-Reveal', '先交哈希，下一轮公开；同一漏洞奖励均分', 'Copycat'],
+  ['mutate', '题目随机变异', '每轮用随机信标生成新变体，题库无法背诵', 'Memorizer'],
+  ['wcr', '权重 Commit-Reveal', '验证者权重先加密提交，无法抄别人的权重', '偷懒的 Validator C'],
+];
+function resetSubnet(n) { S.world = P.newWorld(5); S.last = null; for (let i = 0; i < n; i++) S.last = P.runEpoch(S.world, S.cfg); }
+function renderSubnet() {
+  if (!S.world) resetSubnet(5);
+  const w = S.world, e = S.last; const tot = Object.values(w.cumMiner).reduce((a, b) => a + b, 0) || 1;
+  const atk = (w.cumMiner.copy + w.cumMiner.memo + w.cumMiner.spam) / tot; const vt = Object.values(w.cumVal).reduce((a, b) => a + b, 0) || 1;
+  const maxM = Math.max.apply(null, Object.values(w.cumMiner).concat([1]));
+  $('#app').innerHTML =
+    '<div class="panel"><div class="row" style="justify-content:space-between"><h2>子网机制模拟</h2><div class="row"><button class="primary" data-act="ep" data-n="1">运行 1 轮</button><button data-act="ep" data-n="10">运行 10 轮</button><button data-act="sreset">清零重来</button></div></div>' +
+    '<p class="mute small">6 个矿工、3 个验证者，每轮 4 道题、排放 100 α（矿工 41%，验证者 41%，子网所有者 18%）。诚实矿工是真的在跑搜索，验证者是真的在重放。关掉任意一道防线，再清零运行，看对应的攻击者能赚多少。</p>' +
+    '<div class="grid g2">' + DEF.map(d => '<label class="toggle' + (S.cfg[d[0]] ? '' : ' off') + '"><input type="checkbox" id="def-' + d[0] + '" data-act="def" data-k="' + d[0] + '"' + (S.cfg[d[0]] ? ' checked' : '') + '><span><b>' + d[1] + '</b> <span class="pill ' + (S.cfg[d[0]] ? 'good">开' : 'bad">关') + '</span><br><span class="small mute">' + d[2] + '。防的是 ' + d[3] + '</span></span></label>').join('') + '</div>' +
+    '<div class="row"><div class="tile"><span class="small mute">已运行</span><b>' + w.epoch + ' 轮</b></div><div class="tile"><span class="small mute">攻击者拿走的矿工排放</span><b style="color:' + (atk > 0.05 ? 'var(--bad)' : 'var(--good)') + '">' + (atk * 100).toFixed(1) + '%</b></div><div class="tile"><span class="small mute">偷懒验证者的分红占比（质押占 25%）</span><b style="color:' + (w.cumVal.v3 / vt > 0.2 ? 'var(--bad)' : 'var(--good)') + '">' + (w.cumVal.v3 / vt * 100).toFixed(1) + '%</b></div></div></div>' +
+    (e ? '<div class="panel"><h3>矿工</h3><div class="scroll"><table><tr><th>矿工</th><th>类型</th><th class="num">本轮得分</th><th class="num">共识权重</th><th class="num">本轮排放 α</th><th class="num">累计 α</th><th></th><th>本轮发生了什么</th></tr>' +
+      P.MINERS.map(m => '<tr><td><b>' + m.name + '</b></td><td class="small ' + (m.kind === 'search' ? 'mute' : '') + '">' + (m.kind === 'search' ? '' : '<span class="pill bad">攻击</span> ') + m.role.split(' · ')[1] + '</td><td class="num mono">' + f2(e.score[m.id]) + '</td><td class="num mono">' + f2(e.yuma.incentive[m.id]) + '</td><td class="num mono">' + e.pay.miners[m.id].toFixed(1) + '</td><td class="num mono">' + f0(w.cumMiner[m.id]) + '</td><td><div class="barwrap"><div class="bar' + (m.kind === 'search' ? '' : ' atk') + '" style="width:' + (w.cumMiner[m.id] / maxM * 100) + '%"></div></div></td><td class="small mute">' + (e.notes[m.id][0] || '搜索了 ' + f0(e.nodes[m.id]) + ' 次调用，解出 ' + e.tasks.filter(t => e.raw[m.id][t.id].score > 0).length + ' / 4 题') + '</td></tr>').join('') + '</table></div></div>' +
+      '<div class="grid g2"><div class="panel"><h3>验证者</h3><div class="scroll"><table><tr><th>验证者</th><th class="num">质押</th><th class="num">vtrust</th><th class="num">本轮分红 α</th><th class="num">累计 α</th></tr>' +
+      P.VALIDATORS.map(v => '<tr><td><b>' + v.name + '</b><br><span class="small mute">' + v.role + '</span></td><td class="num mono">' + (v.stake * 100) + '%</td><td class="num mono">' + f2(e.yuma.vtrust[v.id]) + '</td><td class="num mono">' + e.pay.validators[v.id].toFixed(1) + '</td><td class="num mono">' + f0(w.cumVal[v.id]) + '</td></tr>').join('') + '</table></div><p class="small mute">Validator C：' + e.lazyNote + '。</p></div>' +
+      '<div class="panel"><h3>第 ' + e.epoch + ' 轮的题目</h3><div class="scroll"><table><tr><th>题目</th><th>变体</th><th>解出的矿工</th></tr>' + e.tasks.map(t => '<tr><td>' + t.title + '</td><td class="mono small">' + t.id + '</td><td class="small">' + (P.MINERS.filter(m => e.raw[m.id][t.id].score > 0 && !e.raw[m.id][t.id].fake).map(m => m.name).join('、') || '<span class="mute">无人解出</span>') + '</td></tr>').join('') + '</table></div><p class="small mute">同一道题的奖励由解出者均分。开两个相同的矿工号不会多拿，抄袭只会稀释。</p></div></div>' : '<div class="panel"><p class="mute">点“运行 1 轮”开始。</p></div>');
+}
+
+/* ================= Tab 3: agent economy ================= */
+const E = { eco: null, timer: null };
+const CN = { bsc: 'BNB Chain', base: 'Base', hood: 'Robinhood Chain', subnet: '子网', bridge: '跨链桥' };
+const ST = { escrowed: ['已托管', 'warn'], open: ['Agent 攻击中', 'info'], committed: ['已 commit', 'info'], broken: ['已攻破', 'bad'], survived: ['存活', 'good'] };
+function renderAgents() {
+  if (!E.eco) { E.eco = P.newEconomy(11); for (let i = 0; i < 6; i++) P.econTick(E.eco); }
+  const eco = E.eco;
+  $('#app').innerHTML =
+    '<div class="panel"><div class="row" style="justify-content:space-between"><h2>Agent 自动经济</h2><div class="row"><button class="primary" data-act="auto">' + (E.timer ? '暂停' : '自动运行') + '</button><button data-act="tick">前进一步</button><button data-act="ereset">重置</button></div></div>' +
+    '<p class="mute small">用户和资金在 BNB Chain、Base、Robinhood Chain 上。协议方用 USDC 在自己的链上托管赏金，不需要持有 TAO。Agent 全程无人值守：接任务、买算力、搜索、commit、reveal、收款、把利润再投成算力。跨链消息和结算在本演示中是模拟的。</p>' +
+    '<div class="flow"><div class="node"><b>协议方</b><span class="dot c-bsc"></span>BNB Chain<br><span class="dot c-base"></span>Base<br><span class="dot c-hood"></span>Robinhood Chain</div><span class="arrow">→</span><div class="node"><b>赏金托管合约</b>锁定 USDC，登记合约和不变量</div><span class="arrow">→</span><div class="node"><b>跨链消息</b>任务进入子网任务池，与校准题同格式</div><span class="arrow">→</span><div class="node"><b>Agent 矿工</b>自主决定接不接、花多少算力</div><span class="arrow">→</span><div class="node"><b>验证者重放</b>共识结果签名回传</div><span class="arrow">→</span><div class="node"><b>原链结算</b>放款给 Agent，证明上链</div></div>' +
+    '<div class="row"><div class="tile"><span class="small mute">时间步</span><b>' + eco.tick + '</b></div><div class="tile"><span class="small mute">已结算 USDC</span><b>' + f0(eco.volume) + '</b></div><div class="tile"><span class="small mute">验证者收入</span><b>' + f0(eco.validators) + '</b></div><div class="tile"><span class="small mute">子网金库（回购 α）</span><b>' + f0(eco.treasury) + '</b></div><div class="tile"><span class="small mute">已上链证明</span><b>' + eco.certs.length + '</b></div></div></div>' +
+    '<div class="grid g3">' + eco.agents.map(a => '<div class="panel"><div class="row" style="justify-content:space-between"><b>' + a.name + '</b><span class="pill">攻破 ' + a.wins + ' 次</span></div><div class="tile"><span class="small mute">钱包余额 USDC</span><b>' + f0(a.balance) + '</b></div><table><tr><td class="mute">搜索预算</td><td class="num mono">' + f0(a.budget) + ' 次/任务</td></tr><tr><td class="mute">累计收入</td><td class="num mono">' + f0(a.earned) + '</td></tr><tr><td class="mute">算力支出</td><td class="num mono">' + f0(a.spent) + '</td></tr><tr><td class="mute"><span class="dot c-' + a.home + '"></span>' + CN[a.home] + ' 出资人分润</td><td class="num mono">' + f0(a.backerYield) + '</td></tr></table></div>').join('') + '</div>' +
+    '<div class="grid g2"><div class="panel"><h3>赏金</h3><div class="scroll"><table><tr><th>#</th><th>来源链</th><th>协议</th><th class="num">USDC</th><th>状态</th></tr>' + eco.bounties.slice(-9).reverse().map(b => '<tr><td class="mono">' + b.id + '</td><td class="small"><span class="dot c-' + b.chain + '"></span>' + CN[b.chain] + '</td><td>' + b.protocol + '</td><td class="num mono">' + f0(b.amount) + '</td><td><span class="pill ' + ST[b.status][1] + '">' + ST[b.status][0] + '</span>' + (b.winners ? ' <span class="small mute">' + b.winners.join('、') + '</span>' : '') + '</td></tr>').join('') + '</table></div>' +
+    '<h3>回传到原链的证明</h3><div class="log" style="max-height:150px">' + (eco.certs.slice(-8).reverse().map(c => '<div><span class="dot c-' + c.chain + '"></span>#' + c.id + ' ' + c.protocol + ' · <span class="' + (c.kind === 'break' ? '' : 'pay') + '">' + c.text + '</span></div>').join('') || '<span class="mute">暂无</span>') + '</div></div>' +
+    '<div class="panel"><h3>事件流</h3><div class="log">' + eco.log.slice(-40).reverse().map(l => '<div class="' + l.kind + '"><span class="mono mute small">t' + l.tick + '</span> <span class="dot c-' + l.chain + '"></span><span class="small mute">' + CN[l.chain] + '</span> ' + esc(l.text) + '</div>').join('') + '</div></div></div>';
+}
+
+/* ================= Tab 4: design ================= */
+function renderDesign() {
+  $('#app').innerHTML =
+    '<div class="panel"><h2>机制闭环</h2><div class="flow"><div class="node"><b>任务来源</b>校准题：验证者按随机信标往安全合约里注入已知漏洞<br>赏金题：协议方跨链托管 USDC</div><span class="arrow">→</span><div class="node"><b>贡献者（Miner Agent）</b>输入：合约 + 不变量<br>输出：可重放的调用序列，先 commit 后 reveal</div><span class="arrow">→</span><div class="node"><b>验证者</b>在沙盒 EVM 里确定性重放<br>得分 = 严重度 × 效率，同漏洞均分</div><span class="arrow">→</span><div class="node"><b>奖励</b>排放按 Yuma 共识分给矿工和验证者<br>赏金在原链直接放款</div><span class="arrow">→</span><div class="node"><b>客户拿到</b>漏洞证明（能复现的攻击）<br>或存活证明（扛住了多少次攻击）</div></div></div>' +
+    '<div class="grid g2"><div class="panel"><h2>防作弊</h2><div class="scroll"><table><tr><th>作弊手段</th><th>识别与惩罚</th></tr>' +
+    [['编造漏洞报告刷分', '不收报告，只收调用序列。重放不出状态变化就是 0 分'], ['抄别人的答案', '答案先 commit 后 reveal，哈希绑定矿工热键；晚一轮的重复提交作废，同漏洞奖励均分'], ['背题库', '校准题每轮由公开随机信标变异生成，验证者和矿工同时得知'], ['开多个号（女巫）', '同一漏洞的奖励均分，多开号总收益不变'], ['验证者不重放、抄权重', '重放是确定性的，诚实验证者打分一致；权重 commit-reveal 后抄不到，偏离共识的权重被裁剪，vtrust 和分红下降'], ['只做赏金题、不做校准题', '两类题同格式混在一个任务流里，矿工无法区分'], ['发现真漏洞后自己去攻击', '面向未上线合约和主动报名的协议；reveal 只对验证者和客户解密，赏金高于攻击的期望收益才有意义，这是残余风险']].map(r => '<tr><td>' + r[0] + '</td><td class="small">' + r[1] + '</td></tr>').join('') + '</table></div></div>' +
+    '<div class="panel"><h2>为什么把人和钱引过来</h2><div class="scroll"><table><tr><th>谁</th><th>在哪条链</th><th>做什么</th></tr><tr><td>新手开发者</td><td class="small">浏览器</td><td class="small">闯关学会挖矿，通关后拿模板直接注册矿工</td></tr><tr><td>协议方</td><td class="small">BNB Chain / Base / Robinhood Chain</td><td class="small">用 USDC 托管赏金，买“被全网 Agent 攻击过”的证明</td></tr><tr><td>普通用户</td><td class="small">同上</td><td class="small">给看好的 Agent 出资，分它 20% 的净收益</td></tr><tr><td>Agent</td><td class="small">Bittensor 子网</td><td class="small">自己接单、买算力、结算、再投资</td></tr></table></div>' +
+    '<h3>量化指标</h3><p class="small">校准题检出率（按漏洞类别）· 每个赏金合约经受的攻击重放次数 · 攻击者排放占比（本模拟中全开防线约 1%）· 从发布到首个有效 commit 的时间</p>' +
+    '<h3>演示的边界</h3><p class="small mute">合约是用 JavaScript 写的玩具状态机，不是真实 EVM；跨链桥、托管合约和结算是模拟；哈希用 FNV 代替 keccak256。搜索、重放、评分、共识裁剪和资金分配是真实计算，带自动化测试。</p></div></div>';
+}
+
+/* ================= router + events ================= */
+const TABS = { play: renderPlay, subnet: renderSubnet, agents: renderAgents, design: renderDesign };
+function render() {
+  const h = (location.hash || '#play').slice(1); const tab = TABS[h] ? h : 'play';
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + tab));
+  if (tab !== 'agents' && E.timer) { clearInterval(E.timer); E.timer = null; }
+  let rank = RANKS[0][1]; for (const r of RANKS) if (G.xp >= r[0]) rank = r[1];
+  $('#xp').innerHTML = '<b>' + rank + '</b> · ' + Math.round(G.xp) + ' XP';
+  TABS[tab]();
+}
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]'); if (!el || el.tagName === 'INPUT') return;
+  const a = el.dataset.act, d = el.dataset;
+  if (a === 'lv') { G.lv = +d.i; G.seq = []; G.res = null; G.hint = false; }
+  else if (a === 'add') { if (G.seq.length < 8) G.seq.push(d.id); G.res = null; }
+  else if (a === 'del') { G.seq.splice(+d.i, 1); G.res = null; }
+  else if (a === 'clear') { G.seq = []; G.res = null; }
+  else if (a === 'hint') G.hint = !G.hint;
+  else if (a === 'submit') {
+    const t = task(G.lv); G.res = P.replay(t, G.seq);
+    if (G.res.broken) { let sc = G.res.score; if (LV[G.lv].cr && !G.commit) sc /= 2; award(G.lv, sc > 0.85 ? 3 : sc > 0.45 ? 2 : 1, sc * 100); }
+  }
+  else if (a === 'vsee') G.val.seen[d.i] = true;
+  else if (a === 'vpick') { G.val.pick[d.i] = d.v === '1'; G.val.done = null; }
+  else if (a === 'vsubmit' || a === 'vlazy') {
+    if (a === 'vlazy') { G.val.pick = { 0: true, 1: true, 2: true }; G.val.done = 'lazy'; } else { if (Object.keys(G.val.pick).length < 3) return; G.val.done = 'yes'; }
+    const right = SUBS.filter((s, i) => G.val.pick[i] === P.replay(VT, s.seq).broken).length; if (right === 3) award(4, 3, 100);
+  }
+  else if (a === 'agent') {
+    const b = +d.b, rand = P.rng(Date.now() % 100000);
+    G.agent = { budget: b, rows: Object.keys(P.T).map(k => { const t = P.makeTask(k, Math.floor(rand() * P.T[k].variants)); const r = P.search(t, b, rand); return { t, seq: r.seq, nodes: r.nodes, score: r.seq ? P.replay(t, r.seq).score : 0 }; }) };
+    award(5, b >= 20000 ? 3 : b >= 400 ? 2 : 1, 40 + (b >= 400 ? 30 : 0) + (b >= 20000 ? 30 : 0));
+  }
+  else if (a === 'ep') { for (let i = 0; i < +d.n; i++) S.last = P.runEpoch(S.world, S.cfg); }
+  else if (a === 'sreset') resetSubnet(0);
+  else if (a === 'tick') P.econTick(E.eco);
+  else if (a === 'ereset') { E.eco = null; if (E.timer) { clearInterval(E.timer); E.timer = null; } }
+  else if (a === 'auto') { if (E.timer) { clearInterval(E.timer); E.timer = null; } else E.timer = setInterval(() => { P.econTick(E.eco); renderAgents(); }, 1100); }
+  else return;
+  render();
+});
+document.addEventListener('change', (ev) => {
+  const el = ev.target; if (!el.dataset || !el.dataset.act) return;
+  if (el.dataset.act === 'cr') { G.commit = el.checked; G.res = null; }
+  if (el.dataset.act === 'def') { S.cfg[el.dataset.k] = el.checked; resetSubnet(10); }
+  render();
+});
+render();
+})();
+</script>
+</body>
+</html>
