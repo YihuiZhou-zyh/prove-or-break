@@ -9,3 +9,11 @@ for (const [src, out] of [['src/index.html', 'dist/index.html'], ['src/docs.html
   fs.writeFileSync(path.join(__dirname, out), html.replace(tag, () => '<script>\n' + engine + '</script>'));
   console.log('built ' + out);
 }
+
+// 3D arena game: copy as-is (ES modules, served over http) plus the engine
+const copyDir = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { const a = path.join(from, e.name), b = path.join(to, e.name); if (e.isDirectory()) copyDir(a, b); else fs.copyFileSync(a, b); } };
+if (fs.existsSync(path.join(__dirname, 'src/arena/index.html'))) {
+  copyDir(path.join(__dirname, 'src/arena'), path.join(__dirname, 'dist/arena'));
+  fs.copyFileSync(path.join(__dirname, 'src/engine.js'), path.join(__dirname, 'dist/arena/engine.js'));
+  console.log('built dist/arena/');
+}

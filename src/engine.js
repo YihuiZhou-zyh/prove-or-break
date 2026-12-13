@@ -329,12 +329,15 @@
   const CHAINS = [{ id: 'bsc', name: 'BNB Chain' }, { id: 'base', name: 'Base' }, { id: 'hood', name: 'Robinhood Chain' }];
   const PROTOCOLS = ['LotusSwap', 'PandaLend', 'NovaVault', 'KoiStake', 'TigerPerp', 'JadeBridge', 'MapleFarm', 'OrcaMint'];
   const SPLIT = { finders: 0.8, validators: 0.1, treasury: 0.1, scanFee: 0.05, backers: 0.2 };
+  const REDEEM_FEE = 0.003; // 0.3%: the only fee users ever pay; it funds the paymaster that sponsors everyone's gas
   const NODE_PRICE = 0.002; // USDC per replayed call, bought from an inference/compute subnet
 
   function newEconomy(seed) {
     return {
       seed: seed || 11, tick: 0, nextId: 1, bounties: [], log: [], certs: [],
-      treasury: 0, validators: 0, volume: 0, credits: 0, inflow: { bsc: 0, base: 0, hood: 0 },
+      treasury: 0, validators: 0, volume: 0, credits: 0, compute: 0, redeemFees: 0, pending: 0, gasless: 0,
+      // pbUSD: the subnet's own stablecoin, minted 1:1 against stablecoins bridged in, burned on redemption to any chain
+      inflow: { bsc: 60, base: 60, hood: 60 }, reserve: { bsc: 60, base: 60, hood: 60 }, outflow: { bsc: 0, base: 0, hood: 0 }, supply: 180,
       agents: [
         { id: 'deep', name: 'DeepFuzz', budget: 20000, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'bsc', tvl: 0, wins: 0 },
         { id: 'you', name: '你的 Agent', budget: 400, balance: 60, earned: 0, spent: 0, backerYield: 0, home: 'base', tvl: 0, wins: 0 },
@@ -347,6 +350,17 @@
     eco.tick++; const rand = rng(eco.seed * 7919 + eco.tick); const ev = [];
     const log = (chain, text, kind) => { const e = { tick: eco.tick, chain, text, kind: kind || 'info' }; eco.log.push(e); ev.push(e); };
     const chainName = (id) => CHAINS.find(c => c.id === id).name;
+    // Every user/agent operation is gasless: a paymaster pays the gas, nobody needs TAO or any chain's gas coin.
+    // Playing is free; the only fee is REDEEM_FEE, deducted in stablecoin when pbUSD is redeemed to another chain.
+    const mint = (chain, amt) => { eco.inflow[chain] += amt; eco.reserve[chain] += amt; eco.supply += amt; eco.gasless++; };
+    // redeem pbUSD for a stablecoin on `chain`; if that chain's reserve is short, route to the chain holding the most
+    const redeem = (chain, amt) => {
+      const fee = amt * REDEEM_FEE; let c = chain;
+      if (eco.reserve[c] < amt - fee) c = Object.keys(eco.reserve).sort((a, b) => eco.reserve[b] - eco.reserve[a])[0];
+      const out = Math.min(amt - fee, eco.reserve[c]);
+      eco.reserve[c] -= out; eco.supply -= out; eco.outflow[c] += out; eco.redeemFees += fee; eco.pending += amt - fee - out; eco.gasless++;
+      return { chain: c, out, fee };
+    };
     // 1. settle reveals committed last tick
     for (const b of eco.bounties.filter(x => x.status === 'committed')) {
       const valid = b.commits.filter(c => commitHash(c.seq, c.agent, c.salt) === c.hash && replay(b.task, c.seq).broken);
@@ -356,8 +370,10 @@
       for (const c of valid) {
         const ag = eco.agents.find(a => a.id === c.agent); const toBackers = each * SPLIT.backers;
         ag.balance += each - toBackers; ag.earned += each - toBackers; ag.backerYield += toBackers; ag.wins++;
+        const rd = redeem(ag.home, toBackers);                      // backers cash their share out to a chain of their choice
+        log(rd.chain, ag.name + ' 把出资人的分润 ' + toBackers.toFixed(0) + ' pbUSD 兑成 ' + chainName(rd.chain) + ' 上的稳定币，代扣手续费 ' + rd.fee.toFixed(2) + (rd.chain !== ag.home ? '（' + chainName(ag.home) + ' 储备不足，改走这条链）' : ''), 'pay');
         const fresh = Math.round(each * 0.5 / 50) * 50;            // a win attracts new backers, who bridge funds in
-        if (fresh > 0) { ag.tvl += fresh; eco.inflow[ag.home] += fresh; log(ag.home, '出资人从 ' + chainName(ag.home) + ' 桥入 ' + fresh + ' USDC，存进 ' + ag.name + ' 在子网上的金库', 'new'); }
+        if (fresh > 0) { ag.tvl += fresh; mint(ag.home, fresh); log(ag.home, '出资人从 ' + chainName(ag.home) + ' 桥入 ' + fresh + ' 稳定币，铸成 pbUSD 存进 ' + ag.name + ' 的金库', 'new'); }
       }
       eco.credits += refund;
       eco.validators += pool * SPLIT.validators; eco.treasury += pool * SPLIT.treasury; eco.volume += pool;
@@ -376,11 +392,11 @@
         if (maxCost > b.amount * 0.05) { log('subnet', ag.name + ' 放弃 #' + b.id + '：预计算力成本超过赏金的 5%'); b.tried[ag.id] = true; continue; }
         if (ag.balance < maxCost) { log('subnet', ag.name + ' 余额不足，休眠', 'warn'); continue; }
         const r = search(b.task, ag.budget, rand); const cost = r.nodes * NODE_PRICE;
-        ag.balance -= cost; ag.spent += cost; b.tried[ag.id] = true; b.replays += r.nodes;
+        ag.balance -= cost; ag.spent += cost; eco.compute += cost; b.tried[ag.id] = true; b.replays += r.nodes;
         if (r.seq) {
           const salt = hash(ag.id + eco.tick + b.id);
-          b.commits.push({ agent: ag.id, seq: r.seq, salt, hash: commitHash(r.seq, ag.id, salt) });
-          log('subnet', ag.name + ' 搜索 ' + r.nodes + ' 次调用后提交 commit 0x' + commitHash(r.seq, ag.id, salt) + '（花费 ' + cost.toFixed(2) + ' USDC）');
+          b.commits.push({ agent: ag.id, seq: r.seq, salt, hash: commitHash(r.seq, ag.id, salt) }); eco.gasless += 2; // commit + reveal, both sponsored
+          log('subnet', ag.name + ' 搜索 ' + r.nodes + ' 次调用后提交 commit 0x' + commitHash(r.seq, ag.id, salt) + '（花费 ' + cost.toFixed(2) + ' pbUSD，免 gas）');
         }
       }
       if (b.commits.length) b.status = 'committed';
@@ -395,29 +411,33 @@
       }
     }
     // 3. bridge relays escrowed bounties to the subnet
-    for (const b of eco.bounties.filter(x => x.status === 'escrowed')) { b.status = 'open'; log('bridge', '#' + b.id + ' 的 ' + b.amount + ' USDC 已从 ' + chainName(b.chain) + ' 桥入并换成子网 α，锁进子网托管；任务进入任务池'); }
+    for (const b of eco.bounties.filter(x => x.status === 'escrowed')) { b.status = 'open'; log('bridge', '#' + b.id + ' 的 ' + b.amount + ' 稳定币已从 ' + chainName(b.chain) + ' 桥入储备池，铸出 ' + b.amount + ' pbUSD 锁进子网托管；任务进入任务池'); }
     // 4. new bounties posted on external chains
     const n = rand() < 0.75 ? (rand() < 0.3 ? 2 : 1) : 0;
     for (let i = 0; i < n; i++) {
       const keys = Object.keys(T); const key = keys[Math.floor(rand() * keys.length)];
       const safe = rand() < 0.3; const task = safe ? makeTask('reentry', 2) : makeTask(key, Math.floor(rand() * T[key].variants));
       const b = { id: eco.nextId++, chain: CHAINS[Math.floor(rand() * 3)].id, protocol: PROTOCOLS[Math.floor(rand() * PROTOCOLS.length)], amount: 400 + Math.floor(rand() * 24) * 200, task, status: 'escrowed', age: 0, tried: {}, commits: [], replays: 0, paid: 0 };
-      eco.bounties.push(b); eco.inflow[b.chain] += b.amount;
-      log(b.chain, b.protocol + ' 把 ' + b.amount + ' USDC 存入桥合约，发往 Bittensor，悬赏攻破合约 #' + b.id, 'new');
+      eco.bounties.push(b); mint(b.chain, b.amount);
+      log(b.chain, b.protocol + ' 把 ' + b.amount + ' 稳定币存入桥合约，发往 Bittensor，悬赏攻破合约 #' + b.id, 'new');
     }
     // 5. autonomy: agents reinvest profit into more compute
     for (const ag of eco.agents) {
       const price = ag.budget * 0.05;
-      if (ag.balance > 150 + price * 2 && ag.budget < 30000) { ag.balance -= price; ag.spent += price; ag.budget = Math.round(ag.budget * 1.5); log('subnet', ag.name + ' 自动把 ' + price.toFixed(0) + ' USDC 利润换成算力，搜索预算升到 ' + ag.budget, 'up'); }
+      if (ag.balance > 150 + price * 2 && ag.budget < 30000) { ag.balance -= price; ag.spent += price; eco.compute += price; eco.gasless++; ag.budget = Math.round(ag.budget * 1.5); log('subnet', ag.name + ' 自动把 ' + price.toFixed(0) + ' pbUSD 利润换成算力，搜索预算升到 ' + ag.budget, 'up'); }
     }
     return ev;
   }
 
   function econTvl(eco) {
     const locked = eco.bounties.filter(b => ['escrowed', 'open', 'committed'].includes(b.status)).reduce((a, b) => a + b.amount, 0);
-    return { locked, vaults: eco.agents.reduce((a, x) => a + x.tvl, 0), total: Object.values(eco.inflow).reduce((a, b) => a + b, 0) };
+    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    const vaults = eco.agents.reduce((a, x) => a + x.tvl, 0), wallets = eco.agents.reduce((a, x) => a + x.balance, 0);
+    // every pbUSD in existence is held by someone on the subnet
+    const held = locked + vaults + wallets + eco.validators + eco.treasury + eco.credits + eco.compute + eco.redeemFees + eco.pending;
+    return { locked, vaults, wallets, held, total: sum(eco.inflow), out: sum(eco.outflow), reserve: sum(eco.reserve), supply: eco.supply };
   }
 
-  const api = { econTvl, rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, newEconomy, econTick };
+  const api = { econTvl, rng, hash, commitHash, T, SOLUTIONS, makeTask, replay, search, MINERS, VALIDATORS, EMISSION, newWorld, runEpoch, yuma, weightedMedian, CHAINS, SPLIT, NODE_PRICE, REDEEM_FEE, newEconomy, econTick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PoB = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -57,10 +57,14 @@ console.log('no mutation :', sh(run({ ...on, mutate: false }, 10)));
 console.log('no exec     :', sh(run({ ...on, exec: false }, 10)));
 console.log('no weightCR : lazyV', lazyOff.toFixed(0));
 console.log('economy     :', eco.agents.map(a => a.name + ' bal ' + a.balance.toFixed(0) + ' budget ' + a.budget + ' wins ' + a.wins).join(' | '), '| volume', eco.volume.toFixed(0));
-// 8. capital flows INTO the subnet: every bridged-in USDC stays on Bittensor (escrow, payouts, credits, agent vaults)
-const tvl = P.econTvl(eco); const posted = eco.bounties.reduce((a, b) => a + b.amount, 0);
-assert(Math.abs(tvl.total - (posted + tvl.vaults)) < 1e-6, 'inflow = bounties + backer deposits');
-assert(Math.abs(posted - (tvl.locked + paidOut + eco.credits)) < 1e-6, 'bounty money is locked, paid out on the subnet, or kept as subnet credit');
-assert(tvl.vaults > 0 && Object.values(eco.inflow).every(v => v > 0));
-console.log('inflow      :', JSON.stringify(eco.inflow), '| agent vaults', tvl.vaults, '| credits', eco.credits.toFixed(0));
+// 8. own stablecoin: pbUSD is minted 1:1 on bridge-in, burned on redemption, always fully backed and fully accounted for
+const tvl = P.econTvl(eco);
+assert(Math.abs(tvl.supply - tvl.reserve) < 1e-6, 'pbUSD supply equals stablecoin reserves: ' + tvl.supply + ' vs ' + tvl.reserve);
+assert(Math.abs(tvl.total - tvl.out - tvl.reserve) < 1e-6, 'reserve = bridged in - redeemed out');
+assert(Math.abs(tvl.held - tvl.supply) < 1e-6, 'every pbUSD is held by someone: ' + tvl.held + ' vs ' + tvl.supply);
+assert(Object.values(eco.reserve).every(v => v >= -1e-9) && tvl.out > 0 && Object.values(eco.inflow).every(v => v > 60));
+// 9. gasless: the only fee anyone pays is 0.3% on redemption
+assert(Math.abs(eco.redeemFees - (tvl.out + eco.pending) * P.REDEEM_FEE / (1 - P.REDEEM_FEE)) < 1e-6 && eco.gasless > 50, 'redeem fee accounting');
+console.log('gasless     : sponsored ops', eco.gasless, '| redeem fees collected', eco.redeemFees.toFixed(1));
+console.log('pbUSD       : supply', tvl.supply.toFixed(0), '| in', JSON.stringify(eco.inflow), '| out', JSON.stringify(Object.fromEntries(Object.entries(eco.outflow).map(([k, v]) => [k, Math.round(v)]))));
 console.log('ALL TESTS PASSED');

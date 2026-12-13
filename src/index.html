@@ -187,7 +187,7 @@ const G = { screen: 'home', round: 0, score: 0, combo: 1, hearts: 3, streak: 0, 
   save: { best: 0, streak: 0, broke: {}, seen: {} } };
 try { const s = JSON.parse(localStorage.getItem('pob-game') || 'null'); if (s) Object.assign(G.save, s); } catch (e) {}
 const persist = () => { try { localStorage.setItem('pob-game', JSON.stringify(G.save)); } catch (e) {} };
-G.save.bot = Object.assign({ energy: 0, earned: 0, total: 0, in: { bsc: 0, base: 0, hood: 0 } }, G.save.bot || {});
+G.save.bot = Object.assign({ energy: 0, earned: 0, total: 0, in: { bsc: 0, base: 0, hood: 0 }, out: { bsc: 0, base: 0, hood: 0 } }, G.save.bot || {});
 const B = { prompt: 'steady', chain: 'base', log: [], left: 0 };
 const PROMPTS = { steady: ['🐢 稳稳来', '每座金库都仔细试，试到找出漏洞为止。', 6000], fast: ['⚡ 快快冲', '每座金库只试一小会儿，不行就换下一座。', 120] };
 const CHAINS = { bsc: 'BNB Chain', base: 'Base', hood: 'Robinhood Chain' };
@@ -304,22 +304,22 @@ function botStep() {
   const task = P.makeTask(key, Math.floor(Math.random() * P.T[key].variants));
   const r = P.search(task, PROMPTS[B.prompt][2], P.rng(Math.floor(Math.random() * 1e9)));
   const cost = Math.min(R.energy, Math.max(1, Math.ceil(r.nodes * 0.02))); R.energy -= cost;
-  if (r.seq) { const gain = r0(60 * r.score * task.minLen); R.earned += gain; R.total += gain; B.log.unshift(['w', K.face + ' ' + K.name + '：试了 ' + r.nodes + ' 次，破啦！+' + gain + ' α（花 ' + cost + ' 能量）']); beep(880, 0.1); }
+  if (r.seq) { const gain = r0(60 * r.score * task.minLen); R.earned += gain; R.total += gain; B.log.unshift(['w', K.face + ' ' + K.name + '：试了 ' + r.nodes + ' 次，破啦！+' + gain + ' pbUSD（花 ' + cost + ' 能量）']); beep(880, 0.1); }
   else B.log.unshift(['x', K.face + ' ' + K.name + '：试了 ' + r.nodes + ' 次没找到（花 ' + cost + ' 能量）']);
   render();
 }
 function bot() {
   const R = G.save.bot, S = G.save, known = Object.keys(KID).filter(k => S.broke[k]).length, busy = B.left > 0;
-  return '<div class="hud"><button class="btn small" data-act="home">🏠 主页</button><span class="pill">⚡ 能量 ' + R.energy + '</span><span class="pill">💎 ' + R.earned + ' α</span></div>' +
-    '<div class="card"><h2>🤖 我的机器人</h2><p class="story">你亲手破过的金库，机器人就学会了。给它一句口令，充上能量，它会自己去 Bittensor 子网上闯关赚 α。</p></div>' +
+  return '<div class="hud"><button class="btn small" data-act="home">🏠 主页</button><span class="pill">⚡ 能量 ' + R.energy + '</span><span class="pill">💎 ' + R.earned + ' pbUSD</span></div>' +
+    '<div class="card"><h2>🤖 我的机器人</h2><p class="story">你亲手破过的金库，机器人就学会了。给它一句口令，充上能量，它会自己去 Bittensor 子网上闯关赚 pbUSD（我们自己的稳定币）。</p></div>' +
     '<div class="card"><h2>① 技能卡 ' + known + ' / 4</h2><div class="dex" style="margin-top:8px">' + Object.keys(KID).map(k => '<div class="' + (S.broke[k] ? '' : 'locked') + '"><b>' + KID[k].face + '</b>' + (S.broke[k] ? '已学会' : '去闯关解锁') + '</div>').join('') + '</div></div>' +
     '<div class="card" style="display:flex;flex-direction:column;gap:8px"><h2>② 口令</h2><div class="pick">' + Object.keys(PROMPTS).map(k => '<button class="btn' + (B.prompt === k ? ' on' : '') + '" data-act="bprompt" data-k="' + k + '">' + PROMPTS[k][0] + '</button>').join('') + '</div><p class="quote">“' + PROMPTS[B.prompt][1] + '”</p></div>' +
     '<div class="card" style="display:flex;flex-direction:column;gap:8px"><h2>③ 充能</h2><p class="story">你的钱在哪条链上？把它带进 Bittensor，变成机器人的能量。</p><div class="pick">' + Object.keys(CHAINS).map(c => '<button class="btn' + (B.chain === c ? ' on' : '') + '" data-act="bchain" data-k="' + c + '">' + CHAINS[c] + '</button>').join('') + '</div>' +
-    '<div class="pick">' + [100, 500, 2000].map(n => '<button class="btn" data-act="bfund" data-n="' + n + '">带进 ' + n + '</button>').join('') + (R.earned > 0 ? '<button class="btn" data-act="bswap">把 ' + R.earned + ' α 换成能量</button>' : '') + '</div>' +
-    '<p class="tiny">已经带进来：' + Object.keys(CHAINS).map(c => CHAINS[c] + ' ' + R.in[c]).join('　') + '<br>这里用的是演示币，不是真钱，也不会连接你的钱包。</p></div>' +
+    '<div class="pick">' + [100, 500, 2000].map(n => '<button class="btn" data-act="bfund" data-n="' + n + '">带进 ' + n + '</button>').join('') + (R.earned > 0 ? '<button class="btn" data-act="bswap">把 ' + R.earned + ' pbUSD 换成能量</button><button class="btn" data-act="bcash">💸 提到 ' + CHAINS[B.chain] + '</button>' : '') + '</div>' +
+    '<p class="tiny">已经带进来：' + Object.keys(CHAINS).map(c => CHAINS[c] + ' ' + R.in[c]).join('　') + '<br>玩和充能都不收手续费，也不用付 gas；只有提走时代扣 0.3%。<br>已经提走：' + Object.keys(CHAINS).map(c => CHAINS[c] + ' ' + (R.out[c] || 0)).join('　') + '<br>这里用的是演示币，不是真钱，也不会连接你的钱包。</p></div>' +
     '<button class="btn go" data-act="brun">' + (busy ? '机器人闯关中…' : '出发！') + '</button>' +
     (known === 0 ? '<p class="msg no">机器人一张技能卡都没有。先去闯关，亲手破一座金库！</p>' : '') + (R.energy <= 0 && !busy ? '<p class="msg">先充点能量，机器人才跑得动。</p>' : '') +
-    '<div class="card"><h2>机器人日记</h2><p class="tiny">累计赚到 ' + R.total + ' α</p><div class="blog" style="margin-top:8px">' + (B.log.slice(0, 30).map(l => '<div class="' + l[0] + '">' + l[1] + '</div>').join('') || '<div>还没有出发过。</div>') + '</div></div>';
+    '<div class="card"><h2>机器人日记</h2><p class="tiny">累计赚到 ' + R.total + ' pbUSD</p><div class="blog" style="margin-top:8px">' + (B.log.slice(0, 30).map(l => '<div class="' + l[0] + '">' + l[1] + '</div>').join('') || '<div>还没有出发过。</div>') + '</div></div>';
 }
 function render() { $('#app').innerHTML = G.screen === 'home' ? home() : G.screen === 'bot' ? bot() : play(); }
 
@@ -344,8 +344,9 @@ document.addEventListener('click', (ev) => {
   else if (a === 'bot') { stopClock(); G.overlay = null; G.screen = 'bot'; }
   else if (a === 'bprompt') B.prompt = el.dataset.k;
   else if (a === 'bchain') B.chain = el.dataset.k;
-  else if (a === 'bfund') { const n = +el.dataset.n, R = G.save.bot; R.energy += n; R.in[B.chain] += n; B.log.unshift(['', '🌉 从 ' + CHAINS[B.chain] + ' 带进 ' + n + '，在 Bittensor 上换成了 ' + n + ' 点能量']); persist(); beep(700, 0.1); }
-  else if (a === 'bswap') { const R = G.save.bot; B.log.unshift(['', '🔁 把赚到的 ' + R.earned + ' α 换成了能量，继续闯']); R.energy += R.earned; R.earned = 0; persist(); }
+  else if (a === 'bfund') { const n = +el.dataset.n, R = G.save.bot; R.energy += n; R.in[B.chain] += n; B.log.unshift(['', '🌉 从 ' + CHAINS[B.chain] + ' 带进 ' + n + ' 稳定币，铸成 ' + n + ' pbUSD，变成机器人的能量（免手续费）']); persist(); beep(700, 0.1); }
+  else if (a === 'bswap') { const R = G.save.bot; B.log.unshift(['', '🔁 把赚到的 ' + R.earned + ' pbUSD 换成了能量，继续闯']); R.energy += R.earned; R.earned = 0; persist(); }
+  else if (a === 'bcash') { const R = G.save.bot, fee = Math.ceil(R.earned * 0.003), out = R.earned - fee; R.out[B.chain] = (R.out[B.chain] || 0) + out; B.log.unshift(['w', '💸 把 ' + R.earned + ' pbUSD 换成 ' + CHAINS[B.chain] + ' 上的稳定币提走：到手 ' + out + '，代扣手续费 ' + fee]); R.earned = 0; persist(); beep(990, 0.15); }
   else if (a === 'brun') { const R = G.save.bot; if (B.left > 0 || R.energy <= 0 || !Object.keys(KID).some(k => G.save.broke[k])) { render(); return; } B.left = 6; B.log.unshift(['', '🚀 机器人带着口令出发了：“' + PROMPTS[B.prompt][1] + '”']); botTimer = setInterval(botStep, 700); }
   else if (a === 'mute') G.mute = !G.mute;
   else return;
