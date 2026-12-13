@@ -4,9 +4,9 @@
 
 Proof of Intelligence: AI Ideathon 参赛项目 · 赛道一（构建子网）+ 赛道二重点方向（游戏化 Mining 指南）
 
-- 游戏（给所有人玩）：https://prove-or-break.vercel.app/
-- 机制说明与模拟（给评委和工程师）：https://prove-or-break.vercel.app/docs/
-- 两个页面都是单文件，可离线打开：`dist/index.html`、`dist/docs/index.html`
+- 游戏《破壁 Breaker》（唯一的游戏，3D）：https://prove-or-break.vercel.app/
+- 机制说明（图解）与跨链兑换：https://prove-or-break.vercel.app/docs/
+- 路演 Deck：https://prove-or-break.vercel.app/deck/
 - 运行测试：`node test/engine.test.js`　构建：`node build.js`
 
 ---
@@ -154,7 +154,9 @@ flowchart LR
 | 路径 | 内容 |
 | --- | --- |
 | `src/engine.js` | 参考实现：4 类漏洞任务及变体、确定性重放与评分、搜索型矿工 Agent、commit-reveal、简化 Yuma 共识、跨链赏金经济 |
-| `src/index.html` | 游戏《破壁小矿工》：点一点闯关，每一关都是引擎里的一道真实任务 |
+| `src/arena/` | 游戏《破壁 Breaker》：3D 动作游戏，Boss 的护盾只有打出引擎验证通过的符印顺序才会碎；内含钱包、链上记录和机器人代打 |
+| `src/deck.html` | 路演 Deck |
+| `archive/tap-game.html` | 早期的点击闯关版，已下线 |
 | `src/docs.html` | 机制说明站：项目概览、子网模拟、Agent 经济、机制总览 |
 | `test/engine.test.js` | 测试：解的正确性、变体隔离、安全合约不可破、四种攻击在防线开关下的收益、资金守恒 |
 | `dist/` | 构建后的两个单文件页面 |

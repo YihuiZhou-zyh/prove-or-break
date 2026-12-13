@@ -1,8 +1,10 @@
-// node build.js  ->  dist/index.html (game) and dist/docs/index.html (docs + mechanism demo), each one self-contained file
+// node build.js  ->  dist/ : index.html (redirect into the game), arena/ (the game), docs/ (explainer), deck/ (pitch deck)
 const fs = require('fs'), path = require('path');
 const engine = fs.readFileSync(path.join(__dirname, 'src/engine.js'), 'utf8');
 const tag = '<script src="engine.js"></script>';
-for (const [src, out] of [['src/index.html', 'dist/index.html'], ['src/docs.html', 'dist/docs/index.html']]) {
+fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
+fs.copyFileSync(path.join(__dirname, 'src/index.html'), path.join(__dirname, 'dist/index.html')); // home: sends visitors straight into the one game
+for (const [src, out] of [['src/docs.html', 'dist/docs/index.html']]) {
   const html = fs.readFileSync(path.join(__dirname, src), 'utf8');
   if (!html.includes(tag)) throw new Error('engine script tag not found in ' + src);
   fs.mkdirSync(path.dirname(path.join(__dirname, out)), { recursive: true });
