@@ -7,6 +7,7 @@ Proof of Intelligence: AI Ideathon 参赛项目 · 赛道一（构建子网）+ 
 - 游戏《破壁 Breaker》（唯一的游戏，3D）：https://prove-or-break.vercel.app/
 - 机制图解与跨链兑换：https://prove-or-break.vercel.app/docs/
 - 路演 Deck：https://prove-or-break.vercel.app/deck/
+- 真实子网代码与本地链部署记录：[`subnet/`](subnet/README.md)，运行证据见 [`subnet/LOCALNET_RUN.md`](subnet/LOCALNET_RUN.md)（Bittensor SDK 11.3.11，在本地 subtensor 链上建子网、注册 1 个验证者和 3 个矿工，验证者多次在链上提交权重；测试网尚未部署）
 - 运行测试：`node test/engine.test.js`　构建：`node build.js`
 
 ---

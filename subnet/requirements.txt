@@ -1,0 +1,9 @@
+# Pinned to the versions this subnet was developed and tested against (Python 3.12).
+# The neurons only need the SDK; stdlib provides HTTP (btauth/1 signing comes from the SDK).
+bittensor==11.3.11
+bittensor-core==0.1.18
+# Operator CLI (legacy v9 btcli, the one `btcli` resolves to in this venv; see README).
+bittensor-cli==9.23.2
+bittensor-wallet==4.1.0
+# tests
+pytest==9.2.0
