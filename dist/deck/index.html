@@ -1022,14 +1022,14 @@ foreignObject > .pet3d { display: block; width: 100%; height: 100%; transform-or
   <h2>先让人玩起来，再一步步上链。</h2>
   <div class="road grow">
     <svg viewBox="0 0 1136 300" role="img" aria-labelledby="roadT">
-      <title id="roadT">五步路线：游戏上线（静态站，零成本，现在）、本地链子网联调（进行中）、测试网、接入持牌法币伙伴、主网（需要 TAO）</title>
+      <title id="roadT">五步路线：游戏上线（静态站，零成本，现在）、本地链子网联调（已跑通）、测试网、接入持牌法币伙伴、主网（需要 TAO）</title>
       <path class="dr" pathLength="1" style="--d:.05s;--t:.9s" d="M60 170H1076" stroke="#3a3a3a" stroke-width="4" stroke-linecap="round"/>
       <path class="dr" pathLength="1" style="--d:.1s;--t:.3s" d="M60 170H340" stroke="#5ba87e" stroke-width="4" stroke-linecap="round"/>
       <path class="f" style="--d:.35s" d="M340 170H560" stroke="#5ba87e" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round"/>
       <circle class="ringp" cx="320" cy="170" r="14" fill="none" stroke="#5ba87e" stroke-width="2"/>
       <g stroke-width="3">
         <circle class="p" style="--d:.1s" cx="74" cy="170" r="14" fill="#5ba87e" stroke="#5ba87e"/>
-        <circle class="p" style="--d:.3s" cx="320" cy="170" r="14" fill="#000" stroke="#5ba87e"/>
+        <circle class="p" style="--d:.3s" cx="320" cy="170" r="14" fill="#5ba87e" stroke="#5ba87e"/>
         <circle class="p" style="--d:.5s" cx="566" cy="170" r="14" fill="#000" stroke="#bababa"/>
         <circle class="p" style="--d:.7s" cx="812" cy="170" r="14" fill="#000" stroke="#bababa"/>
         <circle class="p" style="--d:.9s" cx="1058" cy="170" r="14" fill="#e9f4a4" stroke="#e9f4a4"/>
@@ -1038,7 +1038,7 @@ foreignObject > .pet3d { display: block; width: 100%; height: 100%; transform-or
       <foreignObject x="11.6" y="38.0" width="124.8" height="122.0"><span class="pet3d hopIn" data-look="lime" data-kind="pet" data-expr="focus" data-pose="idle" data-yaw="20" data-pitch="8"><svg viewBox="11.6 38.0 124.8 122.0" aria-hidden="true"><use class="squish" href="#petA2" x="22" y="56" width="104" height="100"/></svg></span></foreignObject>
       <g font-size="15" fill="#bababa">
         <text class="f" style="--d:1.1s" x="74" y="40" text-anchor="middle" fill="#5ba87e" font-weight="600">现在</text>
-        <g class="f" style="--d:.4s"><text class="pulse" x="320" y="140" text-anchor="middle" fill="#5ba87e" font-weight="600">进行中</text></g>
+        <g class="f" style="--d:.4s"><text x="320" y="140" text-anchor="middle" fill="#5ba87e" font-weight="600">已跑通</text></g>
       </g>
       <g font-size="23" font-weight="600" fill="#f2f2f2" text-anchor="middle">
         <text class="r" style="--d:.15s" x="74" y="220" text-anchor="start" dx="-14">游戏上线</text>
@@ -1049,7 +1049,7 @@ foreignObject > .pet3d { display: block; width: 100%; height: 100%; transform-or
       </g>
       <g font-size="16" fill="#bababa" text-anchor="middle">
         <text class="f" style="--d:.2s" x="60" y="248" text-anchor="start">静态站，零成本</text>
-        <text class="f" style="--d:.4s" x="320" y="248">矿工和裁判代码</text>
+        <text class="f" style="--d:.4s" x="320" y="248">3 矿工 + 2 裁判上链</text>
         <text class="f" style="--d:.6s" x="566" y="248">Bittensor 测试网</text>
         <text class="f" style="--d:.8s" x="812" y="248">法币进出</text>
         <text class="f" style="--d:1s" x="1072" y="248" text-anchor="end" fill="#e9f4a4">需要 TAO 注册子网</text>
@@ -1058,7 +1058,7 @@ foreignObject > .pet3d { display: block; width: 100%; height: 100%; transform-or
   </div>
   <div class="status">
     <div class="ok r" style="--d:.9s"><b>今天已经能跑的</b>游戏本身，以及每一场的重放验证，都在浏览器里实时运行。</div>
-    <div class="r" style="--d:1s"><b>正在做的</b>把这个任务的子网代码移植过来。子网代码与本地链运行记录见仓库 subnet/ 目录。</div>
+    <div class="ok r" style="--d:1s"><b>本地链已跑通</b>3 个矿工、2 个裁判各自重放，5 轮结果完全一致，多次在链上提交权重；Python 版与网页版 3000 场对战零差异。测试网在冷却期，尚未部署。记录见仓库 subnet/ 目录。</div>
   </div>
 </section>
 

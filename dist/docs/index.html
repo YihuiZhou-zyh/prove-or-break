@@ -1367,7 +1367,7 @@ function flowSvg(id, W, H, nodes, edges, cls) {
 }
 const dual = (id, wide, tall, nodesFn, edgesFn) => flowSvg(id + 'w', wide.W, wide.H, nodesFn('w'), edgesFn('w'), 'wide-only') + flowSvg(id + 't', tall.W, tall.H, nodesFn('t'), edgesFn('t'), 'tall-only');
 const at = (L, w, t) => { const q = L === 'w' ? w : t; return { x: q[0], y: q[1], w: q[2] }; };
-const honest = () => '<div class="honest"><b>演示的边界</b>　网页演示里的链上账本、跨链桥、pbUSD、储备池、法币充值和免 gas 代付都是模拟的；比赛模拟、训练和重放验证是真实计算，带自动化测试。尚未部署到 Bittensor 测试网。子网的矿工和验证者代码，以及它在本地链上的运行记录，在仓库的 <a href="' + GH + '/tree/main/subnet">subnet/ 文件夹</a>。</div>';
+const honest = () => '<div class="honest"><b>演示的边界</b>　网页演示里的链上账本、跨链桥、pbUSD、储备池、法币充值和免 gas 代付都是模拟的；比赛模拟、训练和重放验证是真实计算，带自动化测试。子网的矿工和验证者代码已在本地 Subtensor 链上跑通：3 个矿工、2 个验证者各自重放，5 轮的结果指纹完全一致，并多次在链上提交权重；Python 版与本页用的引擎 3000 场对战零差异。权重的承诺-揭示未在本地链上启用，测试网在冷却期、尚未部署。代码和运行记录在仓库的 <a href="' + GH + '/tree/main/subnet">subnet/ 文件夹</a>。</div>';
 
 /* ================= #overview ================= */
 const O = { n: 0 };

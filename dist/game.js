@@ -6,13 +6,19 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createAudio } from './audio.js';
 import { createMeta } from './meta.js';
-import { Pet, Egg, makeLook, colorOf, PET_COLORS } from './pets.js';
+import { Pet as PlainPet, Egg, makeLook, colorOf, PET_COLORS } from './pets.js';
+import { FurPet } from './furpet.js';
 import { createFX } from './fx.js';
 import { buildStage } from './stage.js';
 import { createUI } from './ui.js';
 
 const P = window.PetSim;
 const Q = new URLSearchParams(location.search);
+// Pets are furry 3D models by default. The light, smooth model is the fallback: with ?plain=1, in the
+// software-rendered autotest (fur is too slow there), or if the furry model fails to build on this device.
+let FUR = Q.get('plain') !== '1' && (!Q.has('autotest') || Q.get('fur') === '1');
+try { FurPet.setDefaultQuality('mid'); } catch (e) { FUR = false; } // two pets on screen: stay smooth on laptops
+class Pet { constructor(look, r) { if (FUR) { try { return new FurPet(look, r); } catch (e) { FUR = false; console.warn('fur pet unavailable, using the plain model', e); } } return new PlainPet(look, r); } }
 const AUTOTEST_AGENT = Q.get('autotest') === 'agent';
 const AUTOTEST = Q.get('autotest') === '1' || AUTOTEST_AGENT;
 const SHOT = Q.get('shot');
@@ -36,7 +42,7 @@ const MOOD_FACE = { chase: 'determined', push: 'determined', dodge: 'surprised',
 /* ---------------- renderer ---------------- */
 const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-let dpr = AUTOTEST ? 0.5 : Math.min(2, window.devicePixelRatio || 1);
+let dpr = AUTOTEST ? 0.5 : SHOT ? 0.75 : Math.min(2, window.devicePixelRatio || 1);
 renderer.setPixelRatio(dpr);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -44,10 +50,10 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.45, 0.86);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.25, 0.93);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
-let useBloom = !AUTOTEST;
+let useBloom = Q.get('bloom') === '1';
 let W = 1, Hh = 1, portrait = false;
 function resize() {
   W = Math.max(1, window.innerWidth); Hh = Math.max(1, window.innerHeight);
@@ -239,7 +245,7 @@ function stepBout(b, dt, input) {
     else if (th) mood = MOOD_FACE[th.mood] || 'idle';
     else if (p.act === 'dash' || p.act === 'brace' || Math.hypot(p.vx, p.vy) > 2) mood = 'determined';
     v.update(vdt, { speed: Math.hypot(p.vx, p.vy) / VMAX, act: b.s.done ? 'idle' : p.act, mood, edge: Math.max(0, (rr - EDGE_ZONE + 1) / 2) });
-    if (p.act === 'dash' && !b.s.done && (frameN & 1) === 0) { const fl = Math.hypot(p.vx, p.vy) || 1; fx.streak(v.root.position.x, 1.1, v.root.position.z, p.vx / fl, p.vy / fl); }
+    if (p.act === 'dash' && !b.s.done && (frameN & 3) === 0) { const fl = Math.hypot(p.vx, p.vy) || 1; fx.streak(v.root.position.x, 1.1, v.root.position.z, p.vx / fl, p.vy / fl); }
   }
   stage.setDanger(b.s.done ? 0 : Math.max(0, Math.min(1, danger)));
 }
@@ -386,7 +392,7 @@ function makeTrainer(genome, skills, style, seed, onReady) {
   const goals = trainGoals();
   // Prefer a Worker (no main-thread hitches); fall back to the main thread.
   const t = { worker: null, local: null, pending: false, onResult: null, dead: false };
-  if (!AUTOTEST && typeof Worker !== 'undefined') {
+  if (!AUTOTEST && !SHOT && typeof Worker !== 'undefined') {
     try {
       const w = new Worker('train-worker.js');
       w.onmessage = (e) => {
@@ -724,6 +730,7 @@ function startPose(n) {
 let last = performance.now(), frameN = 0, ema = 16, slowFor = 0, lastFrameAt = 0;
 function frame(now) {
   lastFrameAt = performance.now();
+  if (SHOT && frameN % 10 === 0 && !String(document.title).startsWith('ERR')) document.title = 'SHOT:' + mode + ' f=' + frameN + ' gens=' + (session ? session.gens : '-') + ' rt=' + Math.round(performance.now());
   if (AUTOTEST && window.__at && frameN % 20 === 0 && !String(document.title).startsWith('ERR')) document.title = 'AT:' + window.__at + ' f=' + frameN + ' rt=' + Math.round(performance.now());
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; frameN++;
   try {
@@ -737,7 +744,7 @@ function frame(now) {
     updateCamera(dt);
     fx.update(dt);
     stage.update(dt, frameN);
-    if (frameN % (AUTOTEST ? 6 : SHOT ? 5 : 1) === 0) { if (useBloom) composer.render(); else renderer.render(scene, camera); }
+    if (frameN % (AUTOTEST ? 6 : SHOT ? 15 : 1) === 0) { if (useBloom) composer.render(); else renderer.render(scene, camera); }
   } catch (e) {
     document.title = 'ERR:' + (e && e.message || e) + ' @frame';
     console.error(e);
@@ -789,6 +796,7 @@ function shotSetup(k) {
     else if (k === 'train') startTraining();
     else if (k === 'match') { const e = ladderEntries()[1]; startMatch({ rival: e.rival, look: e.look, human: false }); }
     else if (k === 'try') { const e = ladderEntries()[0]; startMatch({ rival: e.rival, look: e.look, human: true }); }
+    else if (k === 'settle') { const e = ladderEntries()[0]; const fa = myFighter(), fb = e.rival.fighter; const r = P.runMatch(fa, fb, 11); meta.settleMatch({ a: fa, b: fb, seed: 11, winner: r.winner, ticks: r.ticks, digest: r.digest }, { reward: 8, win: true, label: '首次击败 ' + e.name }); }
     else if (k === 'prompt') { onPrompt('多用冲撞，别靠近边缘'); }
     else if (k === 'confused') { onPrompt('今天天气不错'); }
   }, 300);

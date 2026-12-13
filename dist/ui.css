@@ -67,7 +67,7 @@
 .ui-mini-lock { position: absolute; right: -3px; bottom: -3px; font-size: 13px; padding: 2px; border-radius: 50%; background: var(--ink3); color: var(--dim); }
 .ui-try { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px !important; border-radius: 999px; background: rgba(66, 87, 245, .2) !important; border: 1.5px solid var(--blue) !important; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .ui-try-ico { font-size: 22px; color: var(--blue-l); }
-.ui-bigs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(640px, 100%); pointer-events: auto; }
+.ui-bigs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; width: min(640px, 100%); pointer-events: auto; }
 .ui-big {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 84px;
   border-radius: 34px; font-size: 28px; font-weight: 900; letter-spacing: .14em;
@@ -148,7 +148,7 @@
 .ui-vs-face { width: 26px; height: 26px; display: inline-block; }
 .ui-train-panel {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--pad) + var(--sab) + 60px);
-  width: min(760px, calc(100% - 2 * var(--pad))); display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px;
+  width: min(760px, calc(100% - 2 * var(--pad))); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px;
 }
 .ui-panel-cell { background: rgba(5, 4, 4, .84); border: 1.5px solid var(--line2); border-radius: 24px; padding: 10px 12px 8px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .ui-cell-k { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); margin-bottom: 4px; }

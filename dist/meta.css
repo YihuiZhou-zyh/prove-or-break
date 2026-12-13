@@ -197,6 +197,13 @@
   .pm-chip-num { font-size: 17px; }
   .pm-tick { max-width: 150px; }
   .pm-tick-hash { display: none; }
+  .pm-bar { max-width: calc(100vw - 80px); flex-wrap: nowrap; gap: 4px; }
+}
+@media (max-width: 430px) {
+  .pm-tick-label { display: none; }
+  .pm-tick { padding: 0 10px; }
+  .pm-chip { padding: 0 9px 0 7px; gap: 4px; }
+  .pm-energy-ring { display: none !important; }
   .pm-srcs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pm-out { grid-template-columns: 52px auto; }
   .pm-out-q { grid-column: 1 / -1; text-align: left; }
