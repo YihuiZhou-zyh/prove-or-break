@@ -1,0 +1,16 @@
+{
+  "name": "prove-or-break-contracts",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "forge build",
+    "test": "forge test",
+    "e2e": "./script/e2e-anvil.sh"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.6.1"
+  },
+  "devDependencies": {
+    "forge-std": "github:foundry-rs/forge-std#v1.18.0"
+  }
+}
