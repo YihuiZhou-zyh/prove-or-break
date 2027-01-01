@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run 3 miners and 2 validators of the Pet Arena subnet on the public Bittensor testnet, in the background.
+# Run 3 miners and 3 validators of the Pet Arena subnet on the public Bittensor testnet, in the background.
 #   NETUID=<n> subnet/scripts/run_testnet.sh start | stop | status
 # Create the subnet and register the wallets first: subnet/scripts/deploy_testnet.py deploy --wait
 #
 # EXTERNAL_IP is written on chain, permanently and publicly. The default is a documentation address (RFC 5737) that
-# reaches nobody: these two validators dial such axons at 127.0.0.1. Set a real public address, with the ports open,
+# reaches nobody: these validators dial such axons at 127.0.0.1. Set a real public address, with the ports open,
 # to let validators on other machines reach the miners.
 set -euo pipefail
 SUBNET="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,7 +22,7 @@ start_bg() {
       >> "$LOGS/$name.log" 2>&1 &
   echo $! > "$LOGS/$name.pid"; echo "$name pid $!"
 }
-NAMES=(testnet-miner-m1 testnet-miner-m2 testnet-miner-m3 testnet-validator testnet-validator-v2)
+NAMES=(testnet-miner-m1 testnet-miner-m2 testnet-miner-m3 testnet-validator-owner testnet-validator testnet-validator-v2)
 
 case "${1:-}" in
   start)
@@ -33,6 +33,10 @@ case "${1:-}" in
       start_bg "testnet-miner-m$i" "$SUBNET/neurons/miner.py" --wallet.name pet-miner --wallet.hotkey "m$i" \
           --axon.ip "${BIND_IP:-127.0.0.1}" --axon.port $((8090 + i)) --axon.external_ip "$EXTERNAL_IP" --train.generations "$g"
     done
+    # The chain hands the voting power of the root validators to the owner's hotkey (ParentKeys). If the owner sets no
+    # weights, consensus clips every miner to zero, so the owner must validate too.
+    start_bg testnet-validator-owner "$SUBNET/neurons/validator.py" --wallet.name pet-owner --wallet.hotkey default \
+        --neuron.axon_host_override 127.0.0.1
     start_bg testnet-validator "$SUBNET/neurons/validator.py" --wallet.name pet-val --wallet.hotkey default \
         --neuron.axon_host_override 127.0.0.1
     start_bg testnet-validator-v2 "$SUBNET/neurons/validator.py" --wallet.name pet-val --wallet.hotkey v2 \
