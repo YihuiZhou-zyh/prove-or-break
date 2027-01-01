@@ -516,7 +516,7 @@ export function createUI(root, H) {
     agent(on, text) { root.dataset.agent = on ? 'on' : ''; agentPill.classList.toggle('is-on', !!on); autoBtn.classList.toggle('is-on', !!on); if (text != null) { agentText.textContent = text; agentPill.classList.remove('is-new'); void agentPill.offsetWidth; agentPill.classList.add('is-new'); } },
     agentSheet(d, onStart) {
       openSheet('ui-sheet-agent', '自动托管', (body) => {
-        body.appendChild(h('p', 'ui-agent-lede', null, [ico('robot', 'ui-agent-big'), h('span', null, { text: '它自己训练、上擂台、领奖励，每一步都记在链上。' })]));
+        body.appendChild(h('p', 'ui-agent-lede', null, [ico('robot', 'ui-agent-big'), h('span', null, { text: '它自己训练、上擂台、领奖励，每一步都记在链上（演示里是模拟账本）。' })]));
         let spend = !!d.allowSpend, cap = d.cap || 4;
         const sw = h('button', 'ui-switch' + (spend ? ' is-on' : ''), { type: 'button', role: 'switch', 'aria-checked': String(spend) }, [h('span', 'ui-switch-k'), h('span', 'ui-switch-l', null, [ico('coin'), h('span', null, { text: '允许花 pbUSD' })])]);
         const caps = h('div', 'ui-caps' + (spend ? '' : ' is-off'));

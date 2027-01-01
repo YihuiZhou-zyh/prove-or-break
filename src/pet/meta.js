@@ -9,8 +9,9 @@ export const TOPUP_PRESETS = [10, 50, 200];
 export const ENERGY_MAX = 5;
 export const ENERGY_REFILL_MS = 3 * 60 * 1000;   // one bolt every 3 minutes, free
 export const ENERGY_PRICE = 2;                   // pbUSD to refill to full
-export const FEE_RATE = 0.003;
+export const FEE_PER_MILLE = 3;                  // withdrawal fee 0.3%, rounded up to the next cent
 const KEEP_REPLAYS = 40;                         // result rows that keep their full match record
+const SETTLED_CAP = 200;                         // record digests remembered so one match is paid once
 const WITHDRAW_PRESETS = [{ k: 0.25, l: '25%' }, { k: 0.5, l: '50%' }, { k: 1, l: '全部' }];
 const VALIDATORS = ['验证者 甲', '验证者 乙', '验证者 丙'];
 
@@ -66,6 +67,7 @@ function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h
 const hashOf = (s) => { const P = Sim(); return P && P.hash ? P.hash(s) : fnv(s); };
 export const fmt = (cents) => { const v = Math.max(0, Math.round(cents)); return v % 100 === 0 ? String(v / 100) : (v / 100).toFixed(2); };
 const toInt = (n) => (Number.isFinite(+n) ? Math.floor(+n) : 0);
+const isCents = (n) => Number.isSafeInteger(n) && n > 0;
 
 function h(tag, cls, attrs, kids) {
   const el = document.createElement(tag);
@@ -95,7 +97,7 @@ function freshState() {
   return {
     v: 1, cents: 0, block: 0, salt: fnv(String(Math.random()) + Date.now()), ledger: [],
     totals: { topup: {}, withdrawn: 0, fees: 0, earned: 0 }, lastSource: 'card',
-    pet: null, energy: { n: ENERGY_MAX, t: Date.now() }, ladder: { beaten: {} }, muted: false, guide: 0, matches: 0,
+    pet: null, energy: { n: ENERGY_MAX, t: Date.now() }, ladder: { beaten: {} }, settled: [], muted: false, guide: 0, matches: 0,
   };
 }
 export function loadState(storage) {
@@ -108,15 +110,16 @@ export function loadState(storage) {
     s.cents = Math.max(0, toInt(d.cents));
     s.block = Math.max(0, toInt(d.block));
     if (typeof d.salt === 'string') s.salt = d.salt;
-    if (Array.isArray(d.ledger)) s.ledger = d.ledger.filter((r) => r && typeof r.type === 'string').slice(-LEDGER_CAP);
+    if (Array.isArray(d.ledger)) s.ledger = d.ledger.filter((r) => r && typeof r.type === 'string' && typeof r.hash === 'string').slice(-LEDGER_CAP);
     if (d.totals && typeof d.totals === 'object') {
       if (d.totals.topup && typeof d.totals.topup === 'object') for (const k in d.totals.topup) s.totals.topup[k] = Math.max(0, toInt(d.totals.topup[k]));
       for (const k of ['withdrawn', 'fees', 'earned']) s.totals[k] = Math.max(0, toInt(d.totals[k]));
     }
     if (SOURCES.some((x) => x.id === d.lastSource)) s.lastSource = d.lastSource;
-    if (d.pet && typeof d.pet === 'object' && Array.isArray(d.pet.genome) && typeof d.pet.name === 'string') s.pet = d.pet;
+    if (d.pet && typeof d.pet === 'object' && Array.isArray(d.pet.genome) && typeof d.pet.name === 'string') s.pet = Object.assign({}, d.pet, { skills: Array.isArray(d.pet.skills) ? d.pet.skills.filter((x) => typeof x === 'string') : [] });
     if (d.energy && typeof d.energy === 'object') s.energy = { n: Math.max(0, Math.min(ENERGY_MAX, toInt(d.energy.n))), t: toInt(d.energy.t) || Date.now() };
     if (d.ladder && d.ladder.beaten && typeof d.ladder.beaten === 'object') s.ladder.beaten = Object.assign({}, d.ladder.beaten);
+    if (Array.isArray(d.settled)) s.settled = d.settled.filter((x) => typeof x === 'string').slice(-SETTLED_CAP);
     s.muted = !!d.muted; s.guide = Math.max(0, toInt(d.guide)); s.matches = Math.max(0, toInt(d.matches));
   } catch (e) { /* storage unavailable or corrupt: start fresh */ }
   return s;
@@ -130,12 +133,21 @@ export function createMeta(root, deps) {
   const storage = deps.noStorage ? null : (() => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } })();
   const st = loadState(storage);
   const now = deps.now || (() => Date.now());
-  let panel = null, panelEl = null, settle = null, saveTimer = 0, lastFocus = null, agentOn = false;
+  let panel = null, panelEl = null, settle = null, saveTimer = 0, lastFocus = null, agentOn = false, stale = false;
   const reduced = () => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
 
-  function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; } if (!storage) return; try { storage.setItem(STORE_KEY, JSON.stringify(st)); } catch (e) { /* full or blocked */ } }
+  function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; } if (!storage || stale) return; try { storage.setItem(STORE_KEY, JSON.stringify(st)); } catch (e) { /* full or blocked */ } }
   function save() { if (saveTimer || !storage) return; saveTimer = setTimeout(flush, 250); }
-  try { window.addEventListener('pagehide', flush); } catch (e) { /* no window */ }
+  // only unsaved changes: a needless write would reload the other tabs
+  try { window.addEventListener('pagehide', () => { if (saveTimer) flush(); }); } catch (e) { /* no window */ }
+  // another tab wrote the store: this tab's state is stale, so stop saving (pagehide included) and reload
+  function onOtherTab(e) {
+    if (!storage || stale || e.key !== STORE_KEY) return;
+    stale = true;
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+    try { location.reload(); } catch (err) { /* ignore */ }
+  }
+  try { window.addEventListener('storage', onOtherTab); } catch (e) { /* no window */ }
 
   /* ---- DOM: chips ---- */
   root.classList.add('pm-root');
@@ -147,7 +159,7 @@ export function createMeta(root, deps) {
   const tickIco = h('span', 'pm-ico pm-tick-ico', { 'aria-hidden': 'true' });
   const tickLabel = h('span', 'pm-tick-label');
   const tickHash = h('span', 'pm-tick-hash');
-  const ticker = h('button', 'pm-tick', { type: 'button', 'aria-label': '链上记录' }, [h('span', 'pm-tick-dot'), tickIco, tickLabel, tickHash]);
+  const ticker = h('button', 'pm-tick', { type: 'button', 'aria-label': '链上记录（模拟）' }, [h('span', 'pm-tick-dot'), tickIco, tickLabel, h('span', 'pm-tick-sim', { text: '模拟' }), tickHash]);
   const bar = h('div', 'pm-bar', { role: 'toolbar', 'aria-label': '钱包、能量、链上记录' }, [walletChip, energyChip, ticker]);
   const layer = h('div', 'pm-layer');
   root.appendChild(bar); root.appendChild(layer);
@@ -177,7 +189,7 @@ export function createMeta(root, deps) {
     const e = st.energy, t = now();
     if (e.n >= ENERGY_MAX) { e.t = t; return e.n; }
     const gained = Math.floor((t - e.t) / ENERGY_REFILL_MS);
-    if (gained > 0) { e.n = Math.min(ENERGY_MAX, e.n + gained); e.t = e.n >= ENERGY_MAX ? t : e.t + gained * ENERGY_REFILL_MS; save(); }
+    if (gained > 0) { e.n = Math.min(ENERGY_MAX, e.n + gained); e.t = e.n >= ENERGY_MAX ? t : e.t + gained * ENERGY_REFILL_MS; } // not saved: recomputed on load
     return e.n;
   }
   function energyNextMs() { energy(); return st.energy.n >= ENERGY_MAX ? 0 : Math.max(0, ENERGY_REFILL_MS - (now() - st.energy.t)); }
@@ -260,25 +272,23 @@ export function createMeta(root, deps) {
   }
 
   /* ---- money ---- */
-  function credit(cents) { const c = Math.max(0, Math.round(cents)); st.cents += c; paintWallet(); save(); return c; }
-  function debit(cents) { const c = Math.round(cents); if (c <= 0 || c > st.cents) return false; st.cents -= c; paintWallet(); save(); return true; }
+  function credit(cents) { if (!isCents(cents) || !Number.isSafeInteger(st.cents + cents)) return 0; st.cents += cents; paintWallet(); save(); return cents; }
+  function debit(cents) { if (!isCents(cents) || cents > st.cents) return false; st.cents -= cents; paintWallet(); save(); return true; }
   function topup(sourceId, amount) {
     const src = SOURCES.find((x) => x.id === sourceId); const amt = toInt(amount);
-    if (!src || amt <= 0) return null;
-    credit(amt * 100);
+    if (!src || !credit(amt * 100)) return null;
     st.totals.topup[src.id] = (st.totals.topup[src.id] || 0) + amt * 100;
     st.lastSource = src.id; sfx('coin');
     return record('topup', '+' + amt + ' pbUSD ← ' + src.l + (src.fiat ? '（¥' + amt * YUAN_PER_PBUSD + '）' : '（1:1 铸造）'));
   }
   function withdrawQuote(frac) {
     const amt = frac >= 1 ? st.cents : Math.floor(st.cents * frac);
-    const fee = Math.round(amt * FEE_RATE);
+    const fee = Math.ceil(amt * FEE_PER_MILLE / 1000);
     return { amt, fee, out: amt - fee, gas: 0 };
   }
   function withdraw(destId, frac) {
     const dst = SOURCES.find((x) => x.id === destId); const q = withdrawQuote(frac);
-    if (!dst || q.amt <= 0 || q.amt > st.cents) return null;
-    if (!debit(q.amt)) return null;
+    if (!dst || !debit(q.amt)) return null;
     st.totals.withdrawn += q.out; st.totals.fees += q.fee; st.lastSource = dst.id; sfx('uiSelect');
     return record('withdraw', '-' + fmt(q.amt) + ' pbUSD → ' + dst.l + '，到手 ' + fmt(q.out) + (dst.fiat ? '（¥' + fmt(q.out * YUAN_PER_PBUSD) + '）' : '') + '，手续费 ' + fmt(q.fee) + '，gas 0');
   }
@@ -328,9 +338,10 @@ export function createMeta(root, deps) {
     const b = h('button', 'pm-reset', { type: 'button' }, [ico('reset'), h('span', null, { text: '重置' })]);
     b.addEventListener('click', () => {
       if (!armed) { armed = true; b.lastChild.textContent = '再点一次，清空一切'; b.classList.add('is-armed'); setTimeout(() => { armed = false; b.lastChild.textContent = '重置'; b.classList.remove('is-armed'); }, 3000); return; }
+      stale = true; // or the page would write the old state back while it reloads
       try { storage && storage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
-      if (deps.onReset) deps.onReset(); else try { location.reload(); } catch (e) { /* ignore */ }
+      if (deps.onReset) { stale = false; deps.onReset(); } else try { location.reload(); } catch (e) { /* ignore */ }
     });
     return b;
   }
@@ -419,19 +430,28 @@ export function createMeta(root, deps) {
       return { name, ok };
     });
   }
-  /** opts: {reward (pbUSD int), label, win} -> Promise<{verified, passed, reward}> */
+  /** opts: {reward (pbUSD int), label, win, beat (rival id to mark beaten)} -> Promise<{verified, passed, reward, duplicate}> */
   function settleMatch(record, opts) {
     opts = opts || {};
     return new Promise((resolve) => {
-      let rows = [], passed = 0, verified = false, reward = 0;
+      let rows = [], passed = 0, verified = false, reward = 0, duplicate = false;
       try {
         rows = validate(record);
         passed = rows.filter((v) => v.ok).length;
         verified = passed * 2 > rows.length;
-        reward = verified ? Math.max(0, toInt(opts.reward)) : 0;
-        if (reward > 0) { credit(reward * 100); st.totals.earned += reward * 100; record_reward(reward, passed, rows.length, opts.label); }
+        duplicate = verified && st.settled.indexOf(record.digest) >= 0;
+        if (verified && !duplicate) {
+          st.settled.push(record.digest);
+          if (st.settled.length > SETTLED_CAP) st.settled.splice(0, st.settled.length - SETTLED_CAP);
+          reward = Math.max(0, toInt(opts.reward));
+          if (reward > 0 && !credit(reward * 100)) reward = 0;
+          // same synchronous turn as the credit: a reload during the animation cannot claim the first win again
+          if (opts.beat) st.ladder.beaten[opts.beat] = true;
+          save();
+          if (reward > 0) { st.totals.earned += reward * 100; record_reward(reward, passed, rows.length, opts.label); }
+        }
       } catch (e) { reward = 0; }
-      const out = { verified, passed, total: rows.length, reward };
+      const out = { verified, passed, total: rows.length, reward, duplicate };
       if (deps.headlessSettle) { resolve(out); return; }
       try { showSettle(rows, out, opts, () => resolve(out)); } catch (e) { settle = null; resolve(out); }
     });
@@ -449,10 +469,10 @@ export function createMeta(root, deps) {
       return { m, spin, v };
     });
     const big = h('div', 'pm-reward' + (result.reward > 0 ? '' : ' is-zero'), null, [ico('coin', 'pm-reward-ico'), h('span', 'pm-reward-n', { text: '+' + result.reward }), h('span', 'pm-reward-u', { text: 'pbUSD' })]);
-    const sub = h('p', 'pm-settle-sub', { text: !result.verified ? '重放对不上，这局不算' : result.reward > 0 ? (opts.label || '') : (opts.win ? '' : '下次加油') });
+    const sub = h('p', 'pm-settle-sub', { text: !result.verified ? '重放对不上，这局不算' : result.duplicate ? '这局已经结算过了' : result.reward > 0 ? (opts.label || '') : (opts.win ? '' : '下次加油') });
     const card = h('div', 'pm-settle', { role: 'dialog', 'aria-modal': 'true', 'aria-label': '验证者重放' }, [
       h('div', 'pm-settle-head', null, [ico('replay', 'pm-head-ico'), h('h2', 'pm-head-title', { text: '重放验证' })]),
-      list, big, sub, h('p', 'pm-note', { text: '三位验证者各自把这局完整重放一遍，结果一致才发奖。' })]);
+      list, big, sub, h('p', 'pm-note', { text: '三位验证者各自把这局完整重放一遍，结果一致才发奖。（演示：验证者和链上记账是模拟的，奖励是演示币）' })]);
     const scrim = h('div', 'pm-scrim pm-scrim-settle', null, [card]);
     layer.appendChild(scrim); root.classList.add('has-panel');
     let finished = false; const timers = [];

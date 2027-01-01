@@ -618,9 +618,8 @@ async function finishMatch() {
   audio.sfx(win ? 'win' : 'lose'); stage.cheer(1);
   setMode('result');
   await ui.result(win, m.human ? '' : (win && first ? '首胜' : ''));
-  const res = await meta.settleMatch(rec, { reward, win, label: m.human ? '亲自上' : (first && win ? '首次击败 ' + m.R.name : '') });
+  const res = await meta.settleMatch(rec, { reward, win, beat: win && !m.human ? m.opp.id : null, label: m.human ? '亲自上' : (first && win ? '首次击败 ' + m.R.name : '') });
   m.settled = true; m.reward = res.reward; m.verified = res.verified;
-  if (res.verified && win && !m.human) st.ladder.beaten[m.opp.id] = true;
   st.matches++;
   if (st.guide === 2) st.guide = 3;
   meta.flush();
