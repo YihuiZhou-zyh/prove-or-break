@@ -1,0 +1,22 @@
+{
+  "name": "prove-or-break-admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "abi": "node scripts/gen-abi.mjs",
+    "addresses": "node scripts/write-addresses.mjs",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "start": "npm run build && npm run serve",
+    "test": "node --test --test-concurrency=8 \"test/*.test.js\"",
+    "e2e": "node test/e2e/run.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-semi-condensed": "6.0.3",
+    "esbuild": "0.28.2",
+    "puppeteer-core": "26.3.0",
+    "viem": "2.58.19"
+  }
+}
