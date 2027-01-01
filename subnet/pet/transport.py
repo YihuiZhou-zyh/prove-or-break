@@ -6,9 +6,10 @@ so the validator knows the commitment/reveal really came from that miner hotkey.
 """
 from __future__ import annotations
 
+import http.client
 import logging
-import urllib.error
-import urllib.request
+import socket
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable, Optional
 
@@ -19,7 +20,33 @@ from .protocol import PATH, ArenaEntry
 log = logging.getLogger("pet.transport")
 RESPONSE_PATH = PATH + "/response"
 MAX_BODY = 64 * 1024
-_NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # miners are reached directly
+MAX_CONNECTIONS = 64  # miner side: open sockets served at once, the rest are dropped
+CONNECTION_SECONDS = 20.0  # miner side: total lifetime of one connection
+
+
+def _shutdown(sock) -> None:
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
+def _post(endpoint: str, body: bytes, headers: dict, timeout: float) -> tuple:
+    """(status, headers, body) of one POST. `timeout` bounds the whole exchange, not each read, so a peer that
+    drips bytes cannot hold the caller. Talks to the miner directly: no proxy, and redirects are not followed."""
+    host, port = endpoint.rsplit(":", 1)
+    conn = http.client.HTTPConnection(host.strip("[]"), int(port), timeout=timeout)
+    conn.connect()
+    timer = threading.Timer(timeout, _shutdown, (conn.sock,))
+    timer.daemon = True
+    timer.start()
+    try:
+        conn.request("POST", PATH, body=body, headers=headers)
+        resp = conn.getresponse()
+        return resp.status, dict(resp.headers.items()), resp.read(MAX_BODY + 1)
+    finally:
+        timer.cancel()
+        conn.close()
 
 
 def query(signer, validator_hotkey: str, endpoint: str, miner_hotkey: str, entry: ArenaEntry, timeout: float,
@@ -28,15 +55,12 @@ def query(signer, validator_hotkey: str, endpoint: str, miner_hotkey: str, entry
     body = entry.to_json()
     headers = bt.http_auth.sign(signer, method="POST", path=PATH, body=body, receiver_ss58=miner_hotkey)
     headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(f"http://{endpoint}{PATH}", data=body, headers=headers, method="POST")
     try:
-        with _NO_PROXY.open(req, timeout=timeout) as resp:
-            raw = resp.read(MAX_BODY + 1)
-            rh = dict(resp.headers.items())
-    except urllib.error.HTTPError as e:
-        return None, f"HTTP {e.code}: {e.read(300).decode(errors='replace')}"
-    except Exception as e:  # timeouts, refused connections
-        return None, f"{type(e).__name__}: {e}"
+        status, rh, raw = _post(endpoint, body, headers, timeout)
+    except Exception as e:  # timeouts, refused connections, broken HTTP
+        return None, f"{type(e).__name__}: {str(e)[:200]!r}"
+    if status != 200:
+        return None, f"HTTP {status}: {raw[:300]!r}"  # repr: a peer must not be able to forge log lines
     if len(raw) > MAX_BODY:
         return None, "response too large"
     try:
@@ -49,7 +73,7 @@ def query(signer, validator_hotkey: str, endpoint: str, miner_hotkey: str, entry
     try:
         out = ArenaEntry.from_json(raw)
     except Exception as e:
-        return None, f"bad response body: {e}"
+        return None, f"bad response body: {str(e)[:200]!r}"
     if out.round_id != entry.round_id or out.phase != entry.phase:
         return None, "response does not echo the request"
     return out, None
@@ -57,6 +81,7 @@ def query(signer, validator_hotkey: str, endpoint: str, miner_hotkey: str, entry
 
 class _Handler(BaseHTTPRequestHandler):
     server_version = "pet-miner/1"
+    timeout = 10  # seconds per socket read
 
     def log_message(self, fmt, *args):  # route http.server logs through logging
         log.debug("%s %s", self.address_string(), fmt % args)
@@ -74,9 +99,14 @@ class _Handler(BaseHTTPRequestHandler):
         app = self.server.app
         if self.path != PATH:
             return self._send(404, b'{"error":"not found"}')
-        n = int(self.headers.get("Content-Length") or 0)
+        length = self.headers.get("Content-Length") or ""
+        n = int(length) if length.isascii() and length.isdigit() and len(length) < 10 else 0
         if n <= 0 or n > MAX_BODY:
             return self._send(413, b'{"error":"bad length"}')
+        claimed = self.headers.get(bt.http_auth.HEADER_HOTKEY) or ""
+        if app.blacklist(claimed)[0]:  # cheap check first: no body read, signature check or nonce entry for strangers
+            log.debug("refused %r before reading the body", claimed[:64])
+            return self._send(403, b'{"error":"blacklisted"}')
         raw = self.rfile.read(n)
         try:
             caller = bt.http_auth.verify(dict(self.headers.items()), raw, method="POST", path=self.path,
@@ -109,4 +139,27 @@ class MinerServer(ThreadingHTTPServer):
 
     def __init__(self, host: str, port: int, app):
         self.app = app  # needs: hotkey, signer, blacklist(hk), priority(hk), forward(entry, hk)
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         super().__init__((host, port), _Handler)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            return self.shutdown_request(request)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        timer = threading.Timer(CONNECTION_SECONDS, _shutdown, (request,))
+        timer.daemon = True
+        timer.start()
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            timer.cancel()
+            self._slots.release()
+
+    def handle_error(self, request, client_address):
+        log.debug("connection from %s failed", client_address, exc_info=True)

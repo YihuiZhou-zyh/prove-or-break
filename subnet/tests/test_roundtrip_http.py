@@ -28,6 +28,8 @@ class StubChain:
             self.n += 1
             return self.n
 
+    final_block = block
+
     def block_time(self):
         return 0.01
 
@@ -58,7 +60,7 @@ def net(tmp_path):
     servers, miners = [], {}
     specs = [(strong, ["--genome.file", str(export)]), (weak, ["--train.generations", "0"]), (copy, ["--genome.file", str(bare)])]
     for kp, extra in specs:
-        args = miner_mod.get_args(["--axon.port", "0", "--blacklist.force_validator_permit", "--wallet.hotkey", kp.ss58_address[:6],
+        args = miner_mod.get_args(["--axon.port", "0", "--neuron.round_blocks", "10", "--wallet.hotkey", kp.ss58_address[:6],
                                    "--genome.out", str(tmp_path / ("g-%s.json" % kp.ss58_address[:6]))] + extra)
         m = miner_mod.Miner(args, chain, kp, log)
         srv = MinerServer("127.0.0.1", 0, m)
@@ -101,7 +103,8 @@ def test_full_round_over_http(net):
 def test_blacklist_signatures_and_reveal(net):
     chain, val, strong, weak, copy, outsider, miners, tmp = net
     m, ep = miners[strong.ss58_address]
-    e = ArenaEntry("r5000", "commit", 10 ** 9)
+    chain.n = 5000
+    e = ArenaEntry("r5000", "commit", 5005)
     resp, err = query(val, val.ss58_address, ep, strong.ss58_address, e, 10, InMemoryNonceStore())
     assert err is None and resp.commitment and resp.genome is None  # commit returns only the hash
     resp, err = query(outsider, outsider.ss58_address, ep, strong.ss58_address, e, 10, InMemoryNonceStore())
@@ -110,11 +113,12 @@ def test_blacklist_signatures_and_reveal(net):
     assert resp is None and "403" in err  # registered, no validator permit
     resp, err = query(val, val.ss58_address, ep, weak.ss58_address, e, 10, InMemoryNonceStore())
     assert resp is None and "401" in err  # signed for another receiver
-    r = ArenaEntry("r5000", "reveal", 10 ** 9)
+    r = ArenaEntry("r5000", "reveal", 5009)
     resp, err = query(val, val.ss58_address, ep, strong.ss58_address, r, 10, InMemoryNonceStore())
     assert err is None and resp.genome is None  # commit deadline not reached: reveal refused
-    e2 = ArenaEntry("r6000", "commit", 0)
-    c = query(val, val.ss58_address, ep, strong.ss58_address, e2, 10, InMemoryNonceStore())[0].commitment
-    resp, err = query(val, val.ss58_address, ep, strong.ss58_address, ArenaEntry("r6000", "reveal", 0), 10, InMemoryNonceStore())
+    chain.n, m.block_read_at = 6000, 0.0
+    c = query(val, val.ss58_address, ep, strong.ss58_address, ArenaEntry("r6000", "commit", 6005), 10, InMemoryNonceStore())[0].commitment
+    chain.n, m.block_read_at = 6005, 0.0
+    resp, err = query(val, val.ss58_address, ep, strong.ss58_address, ArenaEntry("r6000", "reveal", 6009), 10, InMemoryNonceStore())
     assert err is None and verify_reveal(c, resp.genome, resp.skills, resp.salt, strong.ss58_address)[0]
     assert not verify_reveal(c, resp.genome, resp.skills, resp.salt, weak.ss58_address)[0]

@@ -31,14 +31,14 @@ say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 cli() { echo "+ btcli $*" | sed "s#$WP#\$WP#g"; "$BTCLI" "$@" < /dev/null; }
 
 if [[ "${1:-}" == "stop" ]]; then
-  for f in "$LOGS"/*.pid; do [[ -f "$f" ]] && kill "$(cat "$f")" 2>/dev/null && echo "stopped $(basename "$f" .pid)"; rm -f "$f"; done
+  for f in "$LOGS"/*.pid; do [[ -f "$f" ]] && ps -p "$(cat "$f")" -o command= 2>/dev/null | grep -q "$SUBNET/neurons/" && kill "$(cat "$f")" && echo "stopped $(basename "$f" .pid)"; rm -f "$f"; done
   docker stop "$CONTAINER" 2>/dev/null || true
   exit 0
 fi
 
 say "1. local chain ($IMAGE, fast blocks) on 9944/9945"
 if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
-  docker run -d --rm --name "$CONTAINER" -p 9944:9944 -p 9945:9945 "$IMAGE"
+  docker run -d --rm --name "$CONTAINER" -p 127.0.0.1:9944:9944 -p 127.0.0.1:9945:9945 "$IMAGE"
 fi
 echo "chain block: $($H wait-chain)"
 
@@ -136,7 +136,7 @@ for h in m1 m2 m3; do
   start_bg "miner-$h" "$SUBNET/neurons/miner.py" --netuid "$NETUID" --subtensor.network "$NET" \
       --wallet.name pob-miner --wallet.hotkey "$h" --wallet.path "$WP" \
       --axon.port "$port" --axon.external_ip "$EXTERNAL_IP" --train.generations "$gens" \
-      --blacklist.force_validator_permit --neuron.sync_seconds 10
+      --neuron.round_blocks "$ROUND_BLOCKS" --neuron.sync_seconds 10
   port=$((port + 1))
 done
 sleep 8

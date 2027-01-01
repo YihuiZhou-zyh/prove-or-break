@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import secrets
 import struct
 from dataclasses import asdict, dataclass
@@ -30,6 +31,8 @@ PROTOCOL_VERSION = 1
 SPEC_VERSION = 110
 GENOME_ABS_MAX = 64.0  # sane range for a weight (trained rivals stay below 12)
 GENOME_TAG = b"petarena-genome-v1"
+_COMMITMENT = re.compile(r"[0-9a-f]{64}")
+_ROUND_ID = re.compile(r"r(0|[1-9][0-9]{0,15})")
 
 
 @dataclass
@@ -65,9 +68,17 @@ class ArenaEntry:
             raise ValueError("phase must be 'commit' or 'reveal'")
         if not isinstance(self.deadline, int) or isinstance(self.deadline, bool):
             raise ValueError("bad deadline")
+        if self.commitment is not None and not (isinstance(self.commitment, str) and _COMMITMENT.fullmatch(self.commitment)):
+            raise ValueError("bad commitment")
 
     def request_only(self) -> "ArenaEntry":
         return ArenaEntry(self.round_id, self.phase, self.deadline, self.version)
+
+
+def round_start_of(round_id: str) -> Optional[int]:
+    """First block named by a round id ('r<block>'), or None when it is not one."""
+    m = _ROUND_ID.fullmatch(round_id)
+    return int(m.group(1)) if m else None
 
 
 def check_genome(genome, skills) -> tuple:
@@ -79,10 +90,10 @@ def check_genome(genome, skills) -> tuple:
     for x in genome:
         if isinstance(x, bool) or not isinstance(x, (int, float)):
             return False, "genome holds a non-number"
+        if abs(x) > GENOME_ABS_MAX:  # first: a huge int overflows math.isfinite
+            return False, f"genome value outside +-{GENOME_ABS_MAX}"
         if not math.isfinite(x):
             return False, "genome holds a non-finite value"
-        if abs(x) > GENOME_ABS_MAX:
-            return False, f"genome value {x!r} outside +-{GENOME_ABS_MAX}"
     if not isinstance(skills, list) or len(skills) > 3 or len(set(map(str, skills))) != len(skills):
         return False, "skills must be a list of distinct skill ids"
     for s in skills:
@@ -119,7 +130,7 @@ def verify_reveal(commitment: Optional[str], genome, skills, salt, hotkey: str) 
     ok, why = check_genome(genome, skills)
     if not ok:
         return False, "malformed genome: " + why
-    if not isinstance(salt, str) or not 8 <= len(salt) <= 128:
+    if not isinstance(salt, str) or not salt.isascii() or not 8 <= len(salt) <= 128:
         return False, "malformed salt"
     if commitment_of(genome, skills, hotkey, salt) != commitment:
         return False, "reveal does not match commitment (other genome/salt, or other hotkey)"

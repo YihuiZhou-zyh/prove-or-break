@@ -2,23 +2,24 @@
 """Pet Arena validator.
 
 Each round (every --neuron.round_blocks blocks):
-  1. seed    = round_seed(hash of the round's first block)  (all validators agree)
-  2. commit  : ask every served miner for sha256(genome bytes || hotkey || salt) until the commit deadline
-  3. reveal  : after the deadline, ask for genome + skills + salt; check the commitment with the metagraph hotkey,
-               reject malformed genomes, de-duplicate by genomeHash (earliest commit keeps the score)
+  1. commit  : ask every served miner for sha256(genome bytes || hotkey || salt) until the commit deadline
+  2. reveal  : after the deadline, ask for genome + skills + salt; check the commitment with the metagraph hotkey,
+               reject malformed genomes, de-duplicate by behaviour (earliest commit keeps the score)
+  3. seed    = round_seed(hash of the commit-deadline block, once finalized)  (unknown while commits are open)
   4. arena   : round-robin, every pair plays K seeds normally and mirrored; plus a bot calibration block
                (minority share of the score); round digest = sha256 over all match digests
-  5. weights : moving average of the win rate per uid -> set on chain (respects the weights rate limit and
+  5. weights : moving average of the reward (exponential in the win rate) per uid -> set on chain (respects the weights rate limit and
                version key; SDK SetWeights uses timelocked commit-reveal when the subnet enables it)
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -26,12 +27,13 @@ import bittensor as bt  # noqa: E402
 
 from pet import sim  # noqa: E402
 from pet.chain import hotkey_ss58  # noqa: E402
-from pet.config import base_parser, make_chain_and_signer, setup_logging  # noqa: E402
+from pet.config import base_parser, commit_window, make_chain_and_signer, setup_logging, state_name  # noqa: E402
 from pet.protocol import SPEC_VERSION, ArenaEntry  # noqa: E402
-from pet.scoring import (DEFAULT_CALIB_SHARE, DEFAULT_K, Entry, GenomeRegistry, pairing_table,  # noqa: E402
+from pet.scoring import (DEFAULT_CALIB_SHARE, DEFAULT_K, REWARD_STEEPNESS, Entry, GenomeRegistry, pairing_table,  # noqa: E402
                          round_seed, score_round, update_moving_average)
 from pet.transport import query  # noqa: E402
 
+POOL_SIZE = 32
 SUBNET_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -41,20 +43,19 @@ def round_start(block: int, round_blocks: int) -> int:
 
 def get_args(argv=None):
     p = base_parser("Pet Arena validator")
-    p.add_argument("--neuron.round_blocks", dest="round_blocks", type=int, default=50,
-                   help="Blocks per round (all validators of a subnet must use the same value).")
-    p.add_argument("--neuron.commit_blocks", dest="commit_blocks", type=int, default=0,
-                   help="Commit window in blocks from round start (0 = round_blocks // 2).")
     p.add_argument("--arena.k", dest="k", type=int, default=DEFAULT_K, help="Seeds per pair (each played twice: normal + mirrored).")
     p.add_argument("--arena.calib_share", dest="calib_share", type=float, default=DEFAULT_CALIB_SHARE,
                    help="Share of the score from the calibration block vs the reference bots.")
     p.add_argument("--arena.calib_seeds", dest="calib_seeds", type=int, default=1, help="Seeds per reference bot.")
-    p.add_argument("--neuron.timeout", dest="timeout", type=float, default=12.0, help="HTTP timeout per query (s).")
+    p.add_argument("--arena.reward_steepness", dest="steepness", type=float, default=REWARD_STEEPNESS,
+                   help="Exponent of the reward curve (0 = linear; all validators must use the same value).")
+    p.add_argument("--neuron.timeout", dest="timeout", type=float, default=12.0, help="Total time for one query (s).")
     p.add_argument("--neuron.moving_average_alpha", dest="alpha", type=float, default=0.3)
     p.add_argument("--neuron.axon_host_override", dest="host_override", default=None,
-                   help="Replace the host of every on-chain axon (e.g. 127.0.0.1 when all neurons run on one machine).")
+                   help="Dial axons whose on-chain address is not public at this host instead (e.g. 127.0.0.1 for "
+                        "miners on this machine). Without it such axons are skipped on test and finney.")
     p.add_argument("--neuron.state_file", dest="state_file", default=None,
-                   help="Scores + genome registry (default: logs/validator-state-<wallet.hotkey>.json).")
+                   help="Scores + genome registry (default: logs/validator-state-<network>-<netuid>-<hotkey>.json).")
     p.add_argument("--neuron.max_rounds", dest="max_rounds", type=int, default=0, help="Stop after N rounds (0 = forever).")
     p.add_argument("--neuron.disable_set_weights", dest="no_weights", action="store_true")
     p.add_argument("--neuron.version_key", dest="version_key", type=int, default=SPEC_VERSION,
@@ -71,9 +72,9 @@ class Validator:
         self.registry = GenomeRegistry()
         self.last_set_block = 0
         self.set_count = 0
-        self.pool = ThreadPoolExecutor(max_workers=32)
+        self.pool = ThreadPoolExecutor(max_workers=POOL_SIZE)
         self.block_time = max(0.05, chain.block_time())
-        self.state_path = args.state_file or os.path.join(SUBNET_DIR, "logs", f"validator-state-{args.wallet_hotkey}.json")
+        self.state_path = args.state_file or os.path.join(SUBNET_DIR, "logs", state_name(args, "validator-state", self.hotkey))
         self.load_state()
 
     def load_state(self):
@@ -94,10 +95,10 @@ class Validator:
             json.dump({"scores": self.scores, "hotkey_of": self.hotkey_of, "registry": self.registry.to_dict()}, fh)
         os.replace(tmp, self.state_path)
 
-    def wait_for_block(self, target: int):
+    def wait_for_block(self, target: int, final: bool = False):
         while True:
             try:
-                b = self.chain.block()
+                b = self.chain.final_block() if final else self.chain.block()
             except Exception as e:
                 self.log.warning("chain unreachable while waiting for block %d (%s); retrying", target, type(e).__name__)
                 time.sleep(5)
@@ -106,18 +107,40 @@ class Validator:
                 return b
             time.sleep(1.5)  # gentle on the node: a stressed localnet node slows down under fast polling
 
-    def endpoint(self, axon: str) -> str:
+    def endpoint(self, axon: str):
+        """Address to dial, or None: a miner must not be able to point the validator into a private network."""
+        host, port = axon.rsplit(":", 1)
+        try:
+            public = ipaddress.ip_address(host.strip("[]")).is_global
+        except ValueError:
+            public = False
+        if public:
+            return axon
         if self.args.host_override:
-            return f"{self.args.host_override}:{axon.rsplit(':', 1)[1]}"
-        return axon
+            return f"{self.args.host_override}:{port}"
+        return None if self.args.network in ("test", "finney") and not self.args.chain_endpoint else axon
 
     def collect(self, phase: str, round_id: str, miners: list, deadline: int) -> dict:
-        jobs = {n.uid: self.pool.submit(query, self.signer, self.hotkey, self.endpoint(n.axon), n.hotkey,
-                                        ArenaEntry(round_id, phase, deadline), self.args.timeout, self.nonce_store)
-                for n in miners}
+        jobs = {}
+        for n in miners:
+            ep = self.endpoint(n.axon)
+            if ep is None:
+                self.log.info("  %s uid %d: skipped, axon address is not public", phase, n.uid)
+                continue
+            jobs[n.uid] = self.pool.submit(query, self.signer, self.hotkey, ep, n.hotkey,
+                                           ArenaEntry(round_id, phase, deadline), self.args.timeout, self.nonce_store)
+        # every query ends by itself after connect + timeout; this bounds the phase when many are queued
+        wait(jobs.values(), timeout=self.args.timeout * 2 * (1 + len(jobs) // POOL_SIZE))
         out = {}
         for uid, fut in jobs.items():
-            resp, err = fut.result()
+            if not fut.done():
+                fut.cancel()
+                self.log.info("  %s uid %d: no answer in time", phase, uid)
+                continue
+            try:
+                resp, err = fut.result()
+            except Exception as e:  # one miner's answer must never end the round
+                resp, err = None, f"{type(e).__name__}"
             if err:
                 self.log.info("  %s uid %d: error %s", phase, uid, err)
                 continue
@@ -126,14 +149,12 @@ class Validator:
 
     def run_round(self, start: int):
         a = self.args
-        commit_blocks = a.commit_blocks or max(1, a.round_blocks // 2)
-        bh = self.chain.block_hash(start)
-        rseed = round_seed(bh)
+        commit_blocks = commit_window(a)
         round_id = f"r{start}"
         neurons = self.chain.neurons(a.netuid)
         me = next((n for n in neurons if n.hotkey == self.hotkey), None)
         miners = [n for n in neurons if n.axon and n.hotkey != self.hotkey]
-        self.log.info("round %s: block hash %s… -> seed %d", round_id, bh[:18], rseed)
+        self.log.info("round %s", round_id)
         self.log.info("  %d neurons, %d with a served axon (queried), my uid %s, permit %s",
                       len(neurons), len(miners), me.uid if me else None, me.validator_permit if me else None)
         for n in neurons:  # reset history when a uid changes hands
@@ -141,7 +162,11 @@ class Validator:
                 self.log.info("  uid %d hotkey changed, resetting its score", n.uid)
                 self.scores.pop(n.uid, None)
             self.hotkey_of[n.uid] = n.hotkey
+        present = {n.uid for n in neurons}
+        self.scores = {u: s for u, s in self.scores.items() if u in present}
         if not miners:
+            self.scores = update_moving_average(self.scores, {u: 0.0 for u in self.scores}, a.alpha)
+            self.save_state()
             return None
 
         commit_deadline, reveal_deadline = start + commit_blocks, start + a.round_blocks - 1
@@ -152,20 +177,30 @@ class Validator:
             if r.commitment:
                 entries[uid].commitment, entries[uid].commit_block = r.commitment, received_at
                 self.log.info("  commit uid %d: %s… (block %d)", uid, r.commitment[:16], received_at)
-        if received_at > commit_deadline:
-            self.log.warning("  commits finished at block %d after deadline %d: discarding them", received_at, commit_deadline)
+        if received_at >= commit_deadline:  # the deadline block is the seed: nothing may be committed once it exists
+            self.log.warning("  commits finished at block %d, deadline was %d: discarding them", received_at, commit_deadline)
             for e in entries.values():
                 e.commitment = None
         self.log.info("  waiting for commit deadline block %d (now %d)", commit_deadline, received_at)
         self.wait_for_block(commit_deadline)
 
         committed = [n for n in miners if entries[n.uid].commitment]
-        for uid, r in self.collect("reveal", round_id, committed, reveal_deadline).items():
+        revealed = self.collect("reveal", round_id, committed, reveal_deadline)
+        late = [n for n in committed if n.uid not in revealed or revealed[n.uid].genome is None]
+        if late:  # a miner whose node is a block behind refuses the first time
+            self.wait_for_block(commit_deadline + 2)
+            revealed.update(self.collect("reveal", round_id, late, reveal_deadline))
+        for uid, r in revealed.items():
             e = entries[uid]
             if r.genome is not None:
                 e.genome, e.skills, e.salt, e.revealed = r.genome, r.skills, r.salt, True
+        self.wait_for_block(commit_deadline, final=True)
+        bh = self.chain.block_hash(commit_deadline)
+        rseed = round_seed(bh)
+        self.log.info("  seed block %d hash %s… -> seed %d", commit_deadline, bh[:18], rseed)
         t0 = time.time()
-        res = score_round(rseed, entries, self.registry, a.k, a.calib_share, calib_seeds=a.calib_seeds)
+        res = score_round(rseed, entries, self.registry, a.k, a.calib_share, calib_seeds=a.calib_seeds,
+                          steepness=a.steepness)
         self.log.info("  arena: %d distinct genomes, %d matches (K=%d, normal+mirrored, calibration share %.0f%%) in %.1fs",
                       len(res.players), len(res.matches), a.k, a.calib_share * 100, time.time() - t0)
         for line in pairing_table(res):
@@ -178,7 +213,8 @@ class Validator:
             else:
                 self.log.info("  uid %d %s %s", v.uid, v.status.upper(), v.reason)
         self.log.info("  round digest %s (sim %s)", res.digest, sim.SIM_VERSION_VERIFIED)
-        self.scores = update_moving_average(self.scores, res.scores, a.alpha)
+        absent = {u: 0.0 for u in self.scores if u not in entries}  # stopped serving: the old average must fade
+        self.scores = update_moving_average(self.scores, {**absent, **res.scores}, a.alpha)
         self.log.info("  round scores %s", {u: round(s, 4) for u, s in sorted(res.scores.items())})
         self.log.info("  moving avg   %s", {u: round(s, 4) for u, s in sorted(self.scores.items())})
         self.save_state()
@@ -243,7 +279,7 @@ def main(argv=None):
                 time.sleep(10)
                 continue
             start = round_start(block, args.round_blocks)
-            commit_blocks = args.commit_blocks or max(1, args.round_blocks // 2)
+            commit_blocks = commit_window(args)
             if start == last or block >= start + commit_blocks - 1:  # joined too late for this commit window
                 if start != last:
                     log.info("block %d: too late for round r%d, waiting for round r%d", block, start, start + args.round_blocks)
