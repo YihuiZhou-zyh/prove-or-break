@@ -34,6 +34,8 @@ from pet.scoring import (DEFAULT_CALIB_SHARE, DEFAULT_K, REWARD_STEEPNESS, Entry
 from pet.transport import query  # noqa: E402
 
 POOL_SIZE = 32
+NODE_LAG_BLOCKS = 2  # public nodes disagree about the height by a block or two
+RATE_WAIT_BLOCKS = 10  # wait for the weights rate limit if this little is left, rather than lose a whole round
 SUBNET_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -147,6 +149,16 @@ class Validator:
             out[uid] = resp
         return out
 
+    def collect_commits(self, round_id: str, miners: list, deadline: int, entries: dict) -> int:
+        """Stores the commitments in `entries`; returns the block by which they had all arrived."""
+        raw = self.collect("commit", round_id, miners, deadline)
+        received_at = self.chain.block()
+        for uid, r in raw.items():
+            if r.commitment:
+                entries[uid].commitment, entries[uid].commit_block = r.commitment, received_at
+                self.log.info("  commit uid %d: %s… (block %d)", uid, r.commitment[:16], received_at)
+        return received_at
+
     def run_round(self, start: int):
         a = self.args
         commit_blocks = commit_window(a)
@@ -170,16 +182,17 @@ class Validator:
             return None
 
         commit_deadline, reveal_deadline = start + commit_blocks, start + a.round_blocks - 1
-        raw = self.collect("commit", round_id, miners, commit_deadline)
-        received_at = self.chain.block()
         entries = {n.uid: Entry(n.hotkey) for n in miners}
-        for uid, r in raw.items():
-            if r.commitment:
-                entries[uid].commitment, entries[uid].commit_block = r.commitment, received_at
-                self.log.info("  commit uid %d: %s… (block %d)", uid, r.commitment[:16], received_at)
-        if received_at >= commit_deadline:  # the deadline block is the seed: nothing may be committed once it exists
-            self.log.warning("  commits finished at block %d, deadline was %d: discarding them", received_at, commit_deadline)
-            for e in entries.values():
+        received_at = self.collect_commits(round_id, miners, commit_deadline, entries)
+        missing = [n for n in miners if not entries[n.uid].commitment]
+        if missing and start + NODE_LAG_BLOCKS < commit_deadline - 1:
+            # a miner whose node is a block behind does not know the round has begun and refuses the first time
+            self.log.info("  no commitment yet from uids %s, asking again", [n.uid for n in missing])
+            self.wait_for_block(start + NODE_LAG_BLOCKS)
+            received_at = self.collect_commits(round_id, missing, commit_deadline, entries)
+        for uid, e in entries.items():  # the deadline block is the seed: nothing may be committed once it exists
+            if e.commitment and e.commit_block >= commit_deadline:
+                self.log.warning("  commit uid %d arrived by block %d, deadline was %d: discarded", uid, e.commit_block, commit_deadline)
                 e.commitment = None
         self.log.info("  waiting for commit deadline block %d (now %d)", commit_deadline, received_at)
         self.wait_for_block(commit_deadline)
@@ -188,7 +201,7 @@ class Validator:
         revealed = self.collect("reveal", round_id, committed, reveal_deadline)
         late = [n for n in committed if n.uid not in revealed or revealed[n.uid].genome is None]
         if late:  # a miner whose node is a block behind refuses the first time
-            self.wait_for_block(commit_deadline + 2)
+            self.wait_for_block(commit_deadline + NODE_LAG_BLOCKS)
             revealed.update(self.collect("reveal", round_id, late, reveal_deadline))
         for uid, r in revealed.items():
             e = entries[uid]
@@ -232,9 +245,12 @@ class Validator:
             self.log.error("version_key %d < subnet weights_version %d: the chain would reject weights",
                            self.args.version_key, required)
             return
-        if self.last_set_block and block - self.last_set_block < rate:
-            self.log.info("  weights: rate limit %d blocks, %d to go", rate, rate - (block - self.last_set_block))
+        to_go = rate - (block - self.last_set_block) if self.last_set_block else 0
+        if to_go > RATE_WAIT_BLOCKS:
+            self.log.info("  weights: rate limit %d blocks, %d to go", rate, to_go)
             return
+        if to_go > 0:  # inclusion takes a block or two, so a fixed rhythm of rounds always lands just short
+            block = self.wait_for_block(self.last_set_block + rate)
         weights = {u: s for u, s in self.scores.items() if s > 0 and u in self.hotkey_of}
         if not weights:
             self.log.info("  weights: all scores zero, nothing to set")
@@ -246,10 +262,12 @@ class Validator:
         except Exception as e:
             self.log.error("  set_weights failed: %s: %s", type(e).__name__, e)
             return
-        self.last_set_block = block
         self.set_count += 1
         info = res if isinstance(res, dict) else {"success": res.success, "block_hash": res.block_hash,
                                                   "extrinsic_id": res.extrinsic_id}
+        # the chain counts its rate limit from the block that holds the extrinsic ("<block>-<index>"), not from now
+        included = str(info.get("extrinsic_id") or "").split("-")[0]
+        self.last_set_block = int(included) if included.isdigit() else self.chain.block()
         self.log.info("  set_weights OK #%d at block %d: %s", self.set_count, block, info)
 
 

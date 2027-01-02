@@ -206,6 +206,50 @@ def test_should_let_the_average_fade_when_a_miner_stops_serving(tmp_path):
     assert v.scores == {1: pytest.approx(0.63)}
 
 
+def test_should_ask_again_when_the_miner_is_a_block_behind_at_the_start_of_a_round(tmp_path):
+    chain = Chain(step=1)
+    m = make_miner(chain, HONEST, tmp_path)
+    srv = MinerServer("127.0.0.1", 0, m)
+    chain.neuron_list = [NeuronView(0, VAL.ss58_address, None, True, 1000.0),
+                         NeuronView(1, HONEST.ss58_address, start(srv), False, 0.0)]
+    m.sync()
+    chain.n = m.block = 999
+
+    def refresh_block():
+        m.block = chain.n - 2  # the miner's node lags the validator's by two blocks
+        return m.block
+
+    m.refresh_block = refresh_block
+    v = make_validator(chain, tmp_path, "--arena.k", "1")
+    res = v.run_round(1000)
+    srv.shutdown()
+    assert [x.status for x in res.verdicts] == ["played"]
+
+
+def test_should_count_the_weights_rate_limit_from_the_block_of_inclusion(tmp_path):
+    chain, sent = Chain(n=1000), []
+
+    def set_weights(wallet, netuid, weights, version_key):
+        if sent and chain.n - sent[-1] < 100:  # the chain counts from the block that holds the extrinsic
+            raise RuntimeError("rate limit")
+        sent.append(chain.n + 2)
+        return {"success": True, "extrinsic_id": f"{chain.n + 2}-0006"}
+
+    def wait_for_block(target, final=False):
+        chain.n = max(chain.n, target)
+        return chain.n
+
+    chain.hyperparams = lambda netuid: {"weights_rate_limit": 100}
+    chain.set_weights = set_weights
+    v = make_validator(chain, tmp_path)
+    v.wait_for_block = wait_for_block
+    v.scores, v.hotkey_of = {1: 0.5}, {1: HONEST.ss58_address}
+    for block in (1000, 1050, 1100):
+        chain.n = block
+        v.maybe_set_weights()
+    assert sent == [1002, 1104]
+
+
 def test_should_only_dial_public_addresses_on_public_networks(tmp_path):
     v = make_validator(Chain(), tmp_path, "--subtensor.network", "test")
     for private in ("127.0.0.1:80", "169.254.169.254:80", "192.168.1.1:80", "10.0.0.1:80", "[::1]:80"):
