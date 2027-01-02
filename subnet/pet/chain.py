@@ -55,6 +55,9 @@ class ChainIO:
     def block(self) -> int:
         return int(self.sub.block)
 
+    def final_block(self) -> int:
+        return int(self.sub.finalized_block)
+
     def block_hash(self, n: int) -> str:
         info = self.sub.block_info(n)
         if info is None or not info.hash:
@@ -122,6 +125,9 @@ class MockChain:
 
     def block(self) -> int:
         return int((time.time() - self.t0) / self.block_time())
+
+    def final_block(self) -> int:
+        return self.block()
 
     def block_hash(self, n: int) -> str:
         return "0x" + hashlib.sha256(f"mock-block-{n}".encode()).hexdigest()

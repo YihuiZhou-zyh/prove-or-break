@@ -11,7 +11,7 @@
 | `pet/sim.py` | `sim.js` 比赛部分的 Python 移植：物理步进、三个技能、8 个机器人、网络前向、`new_genome`、`genome_hash`、rng、hash、`new_match`/`step`/`run_match`/`verify`/`digest`、`level`；选手类型 net / bot / tape，`mirror` 选项，`rivals`（从 `pet/rivals.json` 读） |
 | `pet/rivals.json` | sim.js 内嵌的 8 只预训练宠物的大脑，由 `tools/extract_rivals.js` 导出 |
 | `pet/protocol.py` | `ArenaEntry`（round_id, phase, deadline → commitment / genome / skills / salt），承诺 `sha256(genome 规范字节 ‖ hotkey ‖ salt)`，畸形大脑检查 |
-| `pet/scoring.py` | 一轮评分：轮次种子、按 genomeHash 去重、循环赛（正向 + 镜像）、机器人校准、胜率、轮次 digest |
+| `pet/scoring.py` | 一轮评分：轮次种子、按行为去重、循环赛（正向 + 镜像）、机器人校准、胜率、轮次 digest |
 | `pet/trainer.py` | 矿工用的诚实进化策略（1+λ），以及读取游戏导出大脑的 `load_game_export` |
 | `pet/transport.py` | 用 SDK 的 `bt.http_auth`（btauth/1 热键签名 HTTP）收发 `ArenaEntry`；请求和响应都签名 |
 | `pet/chain.py` | 链访问层（`bt.Subtensor`、`ServeAxon`、`SetWeights`，旧 runtime 时回退到普通 `set_weights`）和离线 `MockChain` |
@@ -19,18 +19,36 @@
 | `scripts/local_demo.py` | 不连链的完整回合演示：三个不同训练预算的诚实矿工、抄袭者、乱交大脑的作弊者、两个诚实验证者和一个偷懒验证者 |
 | `scripts/run_localnet.sh` | 一键在本地 subtensor 链上部署并运行 |
 | `scripts/localnet_helper.py` | 只读的链查询小工具（状态、权重、permit） |
+| `scripts/deploy_testnet.py` / `scripts/run_testnet.sh` | 在公共测试网上部署子网 / 启停矿工和验证者 |
 | `tests/` | pytest：fixture 逐条复现、和 node 上的 sim.js 实时对拍、协议、去重、真实 HTTP 往返 |
 
 ## 一轮怎么进行
 
-1. **种子**：本轮第一个区块的区块哈希 → `round_seed`（sha256 取 4 字节）。所有验证者算出同一组种子。
-2. **COMMIT**（前半轮）：验证者向每个登记了 axon 的矿工要承诺。矿工把当前最好的大脑冻结给这一轮，只返回 `sha256(b"petarena-genome-v1" ‖ 技能掩码 1 字节 ‖ 195 个小端 float64 ‖ hotkey ‖ salt)`。
-3. **REVEAL**（承诺截止区块之后）：矿工返回 genome、skills、salt；截止前矿工拒绝揭示。验证者用 metagraph 里的 hotkey（不是响应里的）重算承诺，并拒绝畸形大脑（长度不是 195、非数字、非有限值、绝对值大于 64、技能列表不合法）。
-4. **去重**：按 genomeHash 记录每个大脑第一次被承诺的区块。最早承诺的 hotkey 拥有它；以后别人再交同一个大脑得 0 分；同一区块同时承诺的平分。
-5. **循环赛**：不同的大脑两两对打，每对 K 个种子（默认 3），每个种子打一次正向、一次 `mirror`（互换起始位置和随机流，双方各打一次两个出发点）。
+1. **COMMIT**（前半轮）：验证者向每个登记了 axon 的矿工要承诺。矿工把当前最好的大脑冻结给这一轮，只返回 `sha256(b"petarena-genome-v1" ‖ 技能掩码 1 字节 ‖ 195 个小端 float64 ‖ hotkey ‖ salt)`。
+2. **REVEAL**（承诺截止区块之后）：矿工返回 genome、skills、salt；截止前矿工拒绝揭示。轮次和截止区块由矿工按自己看到的区块高度和 `--neuron.round_blocks` 计算，不采信请求里的值。验证者用 metagraph 里的 hotkey（不是响应里的）重算承诺，并拒绝畸形大脑（长度不是 195、非数字、非有限值、绝对值大于 64、技能列表不合法）。
+3. **种子**：承诺截止区块的哈希，等它最终确认（finalized）后才读 → `round_seed`（sha256 取 4 字节）。承诺窗口开着时谁都不知道种子，所有验证者算出同一组种子。
+4. **去重**：按**行为**比较大脑（在 32 组固定输入上比较网络输出，平均差小于 0.02 视为同一个），所以交换神经元、翻转正负号、加微小噪声都不能把抄来的大脑变成“新”的。最早承诺的 hotkey 拥有它；以后别人再交得 0 分；同一区块同时承诺的平分。
+5. **循环赛**：不同的大脑（最多 64 个，超出时由种子抽签，没抽中的保留原来的滑动平均）两两对打，每对 K 个种子（默认 3），每个种子打一次正向、一次 `mirror`（互换起始位置和随机流，双方各打一次两个出发点）。
 6. **校准**：每个大脑再和 8 个参考机器人各打正向 + 镜像，占分数的 20%（`--arena.calib_share`）。
-7. **分数** = 0.8 × 循环赛胜率 + 0.2 × 机器人胜率 → 滑动平均（α = 0.3）→ 归一化后 `set_weights`。
+7. **分数**：胜率 w = 0.8 × 循环赛胜率 + 0.2 × 机器人胜率，奖励 = (e^(8w) − 1) / (e^8 − 1)，越往上每一分越难拿、也越值钱 → 滑动平均（α = 0.3）→ 归一化后 `set_weights`。
 8. **日志**：每个承诺、每对的比分表、每个矿工的胜率、被拒绝或判为重复的原因，以及本轮 digest（所有比赛行 `A|B|seed|mirror|winner|ticks|digest` 的 sha256）。两个诚实验证者拿到同样的揭示，digest 必然相同。
+
+## 安全性：已处理的攻击和已知限制
+
+`tests/test_hostile_peers.py` 和 `tests/test_protocol.py` 里每一条都有回归测试：
+
+- 一个矿工返回畸形数据（超大整数、非法字符、错误类型、深层嵌套）、极慢地逐字节回复、或返回重定向，都只影响它自己，不会中断整轮。
+- 请求方不能用伪造的截止区块提前骗出大脑，也不能用假轮次挤掉真轮次。
+- 在 `test` / `finney` 上，验证者不会连接内网地址（`--neuron.axon_host_override` 除外）。
+- 停止服务的矿工，滑动平均会逐轮衰减。不同网络、不同子网的状态文件互相独立。
+- 矿工的 HTTP 服务限制并发连接数和单个连接的总时长。
+
+还没有解决的：
+
+- 承诺发给各个验证者，没有写到链上。矿工可以给不同验证者交不同的大脑；新加入、没有历史记录的验证者会把旧抄袭当成新大脑。
+- 行为去重只提高抄袭成本：噪声足够大的抄袭仍会被当成新大脑，但通常也打得更差。
+- 没训练过的宠物仍能拿到少量奖励，这是有意保留的，让新矿工有起步空间。指数奖励曲线把它压到很低：实测 4 只训练过的宠物对 5 / 20 个未训练的热键，后者合计权重从线性奖励的 28% / 67% 降到 2% / 16%；链上注册费每注册一个还会涨 26%。批量注册是否真的亏本，取决于当时的代币价格和注册费。
+- 矿工端口直接暴露在公网时，仍需要防火墙或反向代理来抵御大流量攻击。
 
 ## 关于 SDK 版本（重要）
 
@@ -90,47 +108,31 @@ localnet 上的已知差异（详见 `LOCALNET_RUN.md`）：
 
 ## 二、测试网（testnet）部署
 
-> 需要测试 TAO。参数都已对照 btcli 9.23.2 的 `--help`；创建子网、注册、质押等需要资金的步骤**没有在测试网上执行过**，实际花费以链上为准。
+测试 TAO 从 [Taoswap 水龙头](https://taoswap.org/testnet-faucet) 的 “For anyone” 模式领取（需要人工通过验证，每天一次，每次 10 个）。官方的 `btcli wallet faucet` 在公共测试网上不可用。
 
 ```bash
-BTCLI=.venv/bin/btcli
 PY=.venv/bin/python
 
-# 1. 钱包（已有可跳过）
-$BTCLI wallet create --wallet.name pet-owner --hotkey default
-$BTCLI wallet create --wallet.name pet-val   --hotkey default
-$BTCLI wallet create --wallet.name pet-miner --hotkey m1
+# 1. 建钱包：pet-owner/default，pet-val/default 和 v2，pet-miner/m1、m2、m3
+.venv/bin/btcli wallet create --help
 
-# 2. 成本（只读）和余额
-$BTCLI subnets burn-cost --network test
-$BTCLI wallet balance --wallet.name pet-owner --network test
+# 2. 只读检查：余额、实时价格、还缺哪些步骤
+$PY subnet/scripts/deploy_testnet.py status
 
-# 3. 创建并启动子网
-$BTCLI subnets create --subnet-name pet-arena --wallet.name pet-owner --hotkey default --network test
-$BTCLI subnets check-start --netuid <NETUID> --network test
-$BTCLI subnets start --netuid <NETUID> --wallet.name pet-owner --network test
+# 3. 创建并启动子网、注册 5 个热键、给两个验证者质押。可重复执行，已完成的步骤会跳过
+$PY subnet/scripts/deploy_testnet.py deploy --wait
 
-# 4. 注册
-$BTCLI subnets register --netuid <NETUID> --wallet.name pet-val   --hotkey default --network test
-$BTCLI subnets register --netuid <NETUID> --wallet.name pet-miner --hotkey m1 --network test
-
-# 5. 给验证者质押以获得 validator permit
-$BTCLI stake add --netuid <NETUID> --amount 10 --wallet.name pet-val --hotkey default --network test
-
-# 6. 矿工（需要公网 IP 和开放端口）
-NO_PROXY='*' $PY subnet/neurons/miner.py --netuid <NETUID> --subtensor.network test \
-  --wallet.name pet-miner --wallet.hotkey m1 --axon.port 8091 --axon.external_ip <你的公网IP> \
-  --train.generations 20 --blacklist.force_validator_permit
-
-# 7. 验证者（测试网 12 s/块，建议 --neuron.round_blocks 50 ≈ 10 分钟）
-NO_PROXY='*' $PY subnet/neurons/validator.py --netuid <NETUID> --subtensor.network test \
-  --wallet.name pet-val --wallet.hotkey default --neuron.round_blocks 50
-
-# 8. 看结果
-$BTCLI subnets show --netuid <NETUID> --network test
+# 4. 后台运行 3 个矿工和 3 个验证者（其中一个是子网所有者），日志在 subnet/logs/
+NETUID=<NETUID> subnet/scripts/run_testnet.sh start     # 也可以 stop / status
 ```
 
-注意：所有验证者必须使用相同的 `--neuron.round_blocks` 和 `--arena.*` 参数（否则 digest 和分数都对不上）；只支持 sr25519 热键；测试网子网若开了权重 commit-reveal，权重要等揭示轮次才在 metagraph 里出现。
+- **创建子网有全网冷却期**：每 720 个区块（约 2.4 小时）只能创建一个，`--wait` 会等到名额开放。
+- **新子网的注册费从约 1 TAO 开始**，每注册一个涨 26%，每 360 个区块减半。`--wait` 会等到价格低于 `--max-burn`（默认 0.5）。
+- **所有者必须自己跑一个验证者。** 链会把根验证者的投票权自动分给新子网所有者的热键（`ParentKeys`），约占全部投票权的 99%。所有者不设权重，共识会把所有矿工压成 0 分。
+- **第一个周期结束前，每一轮都是空的。** 矿工只回应有验证者许可（permit）的热键，而许可要到子网第一次结算时才发放，最多等 360 个区块（约 72 分钟）。这段时间日志里的 `403 blacklisted` 是正常的。
+- **axon 地址会永久公开在链上。** `run_testnet.sh` 默认登记一个不可达的文档地址（`203.0.113.1`），由同一台机器上的验证者改连 `127.0.0.1`，不会暴露你的公网 IP。要让别人的验证者访问你的矿工，用 `EXTERNAL_IP=<公网 IP> BIND_IP=0.0.0.0` 并开放 8091–8093 端口。
+
+注意：所有矿工和验证者必须使用相同的 `--neuron.round_blocks`，所有验证者还必须使用相同的 `--arena.*` 参数（否则 digest 和分数都对不上）；只支持 sr25519 热键；测试网子网若开了权重 commit-reveal，权重要等揭示轮次才在 metagraph 里出现。
 
 ## 三、把网页游戏里的宠物拿来挖矿
 
@@ -150,4 +152,4 @@ NO_PROXY='*' .venv/bin/python subnet/neurons/miner.py --netuid 2 --subtensor.net
 
 `--genome.file` 接受三种格式：`{ "genome": [...195 个数], "skills": [...], "name": "..." }`、只有 195 个数的数组（技能取 `--genome.skills`，默认三个都会），以及整份 `localStorage['pet-arena']` 的 JSON。加载时会做同样的畸形检查；用这个参数时矿工不训练，每轮都交同一个大脑。
 
-矿工自己训练时，最好的大脑每个训练周期后存到 `subnet/logs/genome-<热键名>.json`（`--genome.out` 可改），重启后从那里接着练；文件里的 `genome` / `skills` 也能直接给游戏用。
+矿工自己训练时，最好的大脑每个训练周期后存到 `subnet/logs/genome-<网络>-<netuid>-<热键地址>.json`（`--genome.out` 可改），重启后从那里接着练；文件里的 `genome` / `skills` 也能直接给游戏用。
